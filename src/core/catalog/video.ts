@@ -8,7 +8,16 @@ const og = (d: ProductDefinition): ProductDefinition => ({ ...d, slots: { family
 const BMD = 'Blackmagic Design', ROSS = 'Ross Video', GV = 'Grass Valley', PAN = 'Panasonic Connect', SONY = 'Sony Electronics'
 const AJA = 'AJA Video Systems', ROL = 'Roland Professional A/V'
 
+/** Three PCIe slots (Sonnet Echo III: slot 1 is x16, slots 2–3 are x8) for DeckLink and other PCIe cards. */
+const pcie3 = (d: ProductDefinition): ProductDefinition => ({ ...d, slots: { family: 'pcie', count: 3, name: 'PCIe Slot' } })
+const SONNET = 'Sonnet Technologies'
+
 export const VIDEO: ProductDefinition[] = [
+  // ── Sonnet: rack enclosures for a Mac with three PCIe slots (Echo III T5, Thunderbolt 5) ──
+  // Rear I/O shows the Mac's own ports (it lives inside) plus the Echo module's Thunderbolt port.
+  pcie3(P(SONNET, 'xMac mini (2024+)/Echo III T5', 'computer', '2U rack enclosure for one or two Mac minis with 3 PCIe slots (Thunderbolt 5)', 'hdmiOut:Mac HDMI Out, lan:Mac Ethernet, 3 usbc:Mac Thunderbolt, 2 usbc:Echo III Thunderbolt 5, iec', { ru: 2, w: 180, d: 430, kg: 9, tags: 'mac, pcie, decklink' })),
+  pcie3(P(SONNET, 'xMac Studio/Echo III T5', 'computer', '3U rack enclosure for a Mac Studio with 3 PCIe slots (Thunderbolt 5, 400 W supply)', 'hdmiOut:Mac HDMI Out, lan:Mac 10GbE, 4 usbc:Mac Thunderbolt, 2 usbA:Mac USB-A, 2 usbc:Echo III Thunderbolt 5, iec', { ru: 3, w: 300, max: 400, d: 430, kg: 10.5, tags: 'mac, pcie, decklink' })),
+
   // ── Blackmagic Design ──
   P(BMD, 'ATEM Mini', 'videoSwitcher', '4-input HDMI live production switcher', '4 hdmiIn, hdmiOut, 2 mic35In, usbc, lan, dc12', { mount: 'desk', w: 12, kg: 0.7 }),
   P(BMD, 'ATEM Mini Pro', 'videoSwitcher', '4-input HDMI switcher with streaming and recording', '4 hdmiIn, hdmiOut, 2 mic35In, usbc, lan, dc12', { mount: 'desk', w: 15, kg: 0.7 }),

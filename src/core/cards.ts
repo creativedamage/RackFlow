@@ -165,6 +165,24 @@ CARD_CATALOG.push(
   fido('fido-2t-mm', 'OG-FiDO-2T-MM', 2, 0, S3, 'lcDuplex', false, 'LC multi-mode'),
   fido('fido-2r-mm', 'OG-FiDO-2R-MM', 0, 2, S3, 'lcDuplex', false, 'LC multi-mode'),
 )
+// ── PCIe cards (Thunderbolt PCIe chassis such as Sonnet Echo III / xMac) ──
+// Blackmagic DeckLink: every SDI connector can be set to input or output in Desktop Video, so they're
+// shown as two-way. Connectors from Blackmagic's DeckLink specs (B&H / Blackmagic) – check before ordering.
+export const PCIE = 'pcie'
+const BMD_NOTE = 'Each SDI connector is set as an input or an output in Blackmagic Desktop Video.'
+const sdiIO = (n: number, sig: SignalType[], connector: ConnectorType, gender: 'male' | 'female' = 'female'): CP[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `sdi${i + 1}`, label: `SDI ${i + 1}`, connector, signals: sig, direction: 'bidirectional', gender }))
+const PC = (k: string, name: string, model: string, summary: string, ports: CP[], note?: string): OptionCard => ({ key: `pcie.${k}`, family: PCIE, name, model, summary, ports, ...(note ? { note } : {}) })
+const REF = (connector: ConnectorType = 'bnc', gender: 'male' | 'female' = 'female'): CP => ({ id: 'ref', label: 'Ref In', connector, signals: ['refSync', 'analogComposite'], direction: 'input', gender })
+CARD_CATALOG.push(
+  PC('decklink-duo2', 'DeckLink Duo 2', 'BDLKDUO2', '4 independent 3G-SDI channels (each in or out), up to 1080p60', [...sdiIO(4, S3, 'bnc'), REF()], BMD_NOTE),
+  PC('decklink-duo2-mini', 'DeckLink Duo 2 Mini', 'BDLKDUO2LP', 'Low-profile, 4 independent 3G-SDI channels on mini BNC (DIN 1.0/2.3)', [...sdiIO(4, S3, 'din1023', 'male'), REF('din1023', 'male')], BMD_NOTE),
+  PC('decklink-quad2', 'DeckLink Quad 2', 'BDLKDVQD2', '8 independent 3G-SDI channels (each in or out) on mini BNC (DIN 1.0/2.3)', [...sdiIO(8, S3, 'din1023', 'male'), REF('din1023', 'male')], `${BMD_NOTE} The connectors are DIN 1.0/2.3: use DIN-to-BNC cables or pigtails.`),
+  PC('decklink-8k-pro', 'DeckLink 8K Pro', 'BDLKHCPRO8K12G', '4× 12G-SDI (each in or out), quad-link 8K', [...sdiIO(4, S12, 'bnc'), REF()], BMD_NOTE),
+  PC('decklink-quad-hdmi', 'DeckLink Quad HDMI Recorder', 'BDLKHDMIQUADREC', '4 independent HDMI 2.0 inputs, up to 2160p30', Array.from({ length: 4 }, (_, i) => ({ id: `hdmi${i + 1}`, label: `HDMI In ${i + 1}`, connector: 'hdmi' as ConnectorType, signals: HD, direction: 'input' as const }))),
+  PC('decklink-sdi-4k', 'DeckLink SDI 4K', 'BDLKSDI4K', '6G-SDI capture and playback (1 in, 1 out)', [io('in', 'SDI In', 'bnc', ['sdi6G'], 'input'), io('out', 'SDI Out', 'bnc', ['sdi6G'], 'output'), REF()]),
+)
+
 /** openGear frames: 10 card positions, each a card + rear module across two slots. */
 export const OPENGEAR_FRAMES: Record<string, number> = { 'openGear OG3-FR': 10, 'OG-X-FR': 10 }
 

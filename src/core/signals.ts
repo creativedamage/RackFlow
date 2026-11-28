@@ -115,6 +115,7 @@ export const CONNECTORS = {
   displayPort: c('DisplayPort', ['displayPort14']),
   dvi: c('DVI', ['dviD']),
   bnc: c('BNC', ['sdi12G']),
+  din1023: c('DIN 1.0/2.3 (Mini BNC)', ['sdi3G']),
   hd15: c('HD15 (VGA)', ['analogComposite']),
   xlr3: c('XLR-3', ['analogLine', 'analogMic']),
   miniXlr: c('Mini XLR (TA3)', ['analogMic', 'analogLine']),

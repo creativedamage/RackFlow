@@ -170,6 +170,7 @@ const ROWS: Row[] = [
 
   // ── Video production / broadcast ──
   ['Blackmagic Design', 'vb', 'ATEM, HyperDeck, Videohub, DaVinci Resolve, URSA, Teranex, UltraStudio, DeckLink'],
+  ['Sonnet Technologies', 'vbi', 'Sonnet, xMac, Echo III, Echo II DV, Echo Express'],
   ['Ross Video', 'vbc', 'Ross, Carbonite, Acuity, Ultrix, XPression, DashBoard, openGear'],
   ['Grass Valley', 'vb', 'Kahuna, K-Frame, LDX, AMPP'],
   ['Panasonic Connect', 'vbd', 'Panasonic, Kairos, AW-UE, PT-RQ'],
