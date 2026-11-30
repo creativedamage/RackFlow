@@ -125,3 +125,15 @@ it('A/B options: works inside an undoable edit (immer draft), as the app runs it
   const p2 = produce(p1, (d) => switchOption(d as Project, d.options![0].id))
   expect(p2.equipment.some((e) => e.id === kumo.id)).toBe(true)
 })
+
+it('A/B options: the new device takes the old one’s spot in signal views', async () => {
+  const { createView, viewsOf } = await import('./views')
+  const p = newProject()
+  const kumo = addEquipment(p, prod('KUMO 1616-12G'), { x: 0, y: 0 })
+  const v = createView(p, { name: 'Video' } as never)
+  v.include.push(kumo.id); v.positions[kumo.id] = { x: 500, y: 700 }
+  const r = createAlternate(p, kumo.id, prod('Ultrix FR2'), { a: 'KUMO', b: 'Ultrix' })!
+  const w = viewsOf(p)[0]
+  expect(w.positions[r.device.id]).toEqual({ x: 500, y: 700 })
+  expect(w.include).toContain(r.device.id)
+})

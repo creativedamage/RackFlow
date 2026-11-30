@@ -198,22 +198,24 @@ export function DiagramView() {
   // On a page, newly added devices join that page.
   // Only devices the user just added count – not a whole file being opened, or devices
   // coming back with undo / redo (those used to be pulled into whatever page or view was open).
-  const knownIds = useRef(new Set(project.equipment.map((e) => e.id as string)))
+  // Devices put aside in a design option (A/B) count as known: switching back isn't adding them.
+  const allIds = (q: typeof project) => new Set([...q.equipment, ...Object.values(q.optionStash ?? {}).flatMap((s) => s.equipment)].map((e) => e.id as string))
+  const knownIds = useRef(allIds(project))
   const histSeq = useStore((s) => s.histSeq)
   const seenHist = useRef(histSeq)
   useEffect(() => {
     const replaced = seenHist.current !== histSeq
     seenHist.current = histSeq
     const fresh = replaced ? [] : project.equipment.filter((e) => !knownIds.current.has(e.id) && !e.groupId).map((e) => e.id)
-    knownIds.current = new Set(project.equipment.map((e) => e.id as string))
+    knownIds.current = allIds(project)
     if (!fresh.length) return
     if (view) useStore.getState().amend((d) => {
       setInView(d, view.id, fresh, true)
       const v = viewsOf(d).find((x) => x.id === view.id)
-      if (v) for (const e of d.equipment) if (fresh.includes(e.id)) v.positions[e.id] = { ...e.position }
+      if (v) for (const e of d.equipment) if (fresh.includes(e.id) && !v.positions[e.id]) v.positions[e.id] = { ...e.position }
     })
     else if (page) useStore.getState().amend((d) => addToGroup(d, fresh, page))
-  }, [project.equipment, page, view, histSeq])
+  }, [project.equipment, project.optionStash, page, view, histSeq])
   // Devices that joined an auto view (e.g. added on the main diagram) get a spot in the view's layout.
   useEffect(() => {
     if (view && shown.equipment.some((e) => !view.positions[e.id])) useStore.getState().amend((d) => { layoutView(d, view.id, nodeGeom, { onlyNew: true }) })

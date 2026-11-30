@@ -131,6 +131,13 @@ export function createAlternate(p: Project, id: string, product: ProductDefiniti
   if (old.groupId) dev.groupId = old.groupId
   else delete dev.groupId
   if (old.rackPlacement) dev.rackPlacement = { ...old.rackPlacement }
+  // Signal views: the new device sits where the old one does in each view, and is in the same views.
+  for (const v of p.views ?? []) {
+    const at = v.positions[old.id]
+    if (at) v.positions[dev.id] = { ...at }
+    if (v.include.includes(old.id) && !v.include.includes(dev.id)) v.include.push(dev.id)
+    if (v.exclude.includes(old.id) && !v.exclude.includes(dev.id)) v.exclude.push(dev.id)
+  }
 
   // Rewire by port number.
   const oldRoles = rolesOf(old.product.ports)
