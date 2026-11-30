@@ -118,7 +118,7 @@ export const CONNECTORS = {
   dvi: c('DVI', ['dviD']),
   bnc: c('BNC', ['sdi12G']),
   din1023: c('DIN 1.0/2.3 (Mini BNC)', ['sdi3G']),
-  /** Mini-SDI: high-density BNC (Ross Ultrix…); an SDI to Mini-SDI cable (RG-58 mini coax) reaches plain BNC. */
+  /** Mini-SDI: high-density BNC (Ross Ultrix…); an SDI to Mini-SDI cable (RG-59) reaches plain BNC. */
   hdbnc: c('Mini-SDI (HD-BNC)', ['sdi12G']),
   /** An empty SFP cage: what it carries depends on the module fitted (SDI on HD-BNC / DIN, HDMI, MADI, fibre). */
   sfpCage: c('SFP cage (module)', ['sdi12G']),

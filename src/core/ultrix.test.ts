@@ -31,11 +31,11 @@ it('Ross Ultrix FR2: built-in 16Ã—16 + 2 AUX, 3 slots that take Ultrix cards (3Ã
   expect(v.allowed).toBe(true)
   const cab = p.cables.find((c) => c.id === v.cableId)!
   expect(cab.specKey).toBe('sdi.hdbnc-bnc')
-  expect(cableSpec(cab.specKey)?.name).toBe('SDI to Mini-SDI (RG-58 mini coax)')
+  expect(cableSpec(cab.specKey)?.name).toBe('SDI to Mini-SDI (RG-59)')
   // Router to router (two Mini-SDI ports): Mini-SDI to Mini-SDI.
   const ux2 = addEquipment(p, fr2, { x: 0, y: 400 })
   const v2 = connect(p, { equipment: ux.id, port: own.find((x) => x.direction === 'output')!.id }, { equipment: ux2.id, port: ux2.product.ports.find((x) => x.direction === 'input' && x.connector === 'hdbnc')!.id })
-  expect(cableSpec(p.cables.find((c) => c.id === v2.cableId)!.specKey)?.name).toBe('Mini-SDI to Mini-SDI (RG-58 mini coax)')
+  expect(cableSpec(p.cables.find((c) => c.id === v2.cableId)!.specKey)?.name).toBe('Mini-SDI to Mini-SDI (RG-59)')
 
   // Swapping slot 3 to an SDPE (switcher) blade removes that card's connectors.
   setCard(p, ux.id, 3, 'ultrix.sdpe')
