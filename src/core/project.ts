@@ -55,12 +55,15 @@ export function heatBTU(power: PowerSpec): number {
 
 /** Next free device tag for a category, following the project's numbering standard (PB-001…). */
 export function nextTag(p: Project, category: EquipmentCategory): string {
-  return nextNumber(tagRule(p, category), new Set(p.equipment.map((e) => e.tag)))
+  // Devices in a design option not shown (A/B) keep their tags too.
+  const hidden = Object.values(p.optionStash ?? {}).flatMap((s) => s.equipment)
+  return nextNumber(tagRule(p, category), new Set([...p.equipment, ...hidden].map((e) => e.tag)))
 }
 
 /** Next free cable label for a system (A-0001…); `prefix` is the default from the cable type. */
 export function nextCableLabel(p: Project, prefix: string, system?: CableSystem): string {
-  return nextNumber(cableRule(p, system ?? 'other', prefix), new Set(p.cables.map((c) => c.label)))
+  const hidden = Object.values(p.optionStash ?? {}).flatMap((s) => s.cables)
+  return nextNumber(cableRule(p, system ?? 'other', prefix), new Set([...p.cables, ...hidden].map((c) => c.label)))
 }
 
 export const CABLE_PREFIX: Record<SignalDomain, string> = { video: 'V', audio: 'A', network: 'N', control: 'C', lighting: 'L', rf: 'RF', usb: 'U', power: 'P' }

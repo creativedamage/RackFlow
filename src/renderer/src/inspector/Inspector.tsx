@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { RackSettings } from '../rack/RackView'
 import { AccessoryInspector } from '../rack/AccessoryInspector'
 import { groupSelection, SYSTEM_OPTIONS } from '../diagram/GroupsPanel'
+import { DeviceOptions } from '../options/DesignOptions'
 import { Dot, Field, NumberInput, Select, SeverityIcon, TextInput, LongInput } from '../components/ui'
 
 export function Inspector({ peek = false }: { peek?: boolean } = {}) {
@@ -59,6 +60,8 @@ function EquipmentInspector({ eq }: { eq: EquipmentInstance }) {
       {slotsOf(eq) && <OptionCards eq={eq} />}
 
       {isPowerSource(eq) ? <PowerSourceSection eq={eq} /> : <FedFrom eq={eq} />}
+
+      {!isPowerSource(eq) && p.category !== 'patchBay' && <DeviceOptions eq={eq} />}
 
       {!isPowerSource(eq) && <>
       <h4>Physical & power</h4>

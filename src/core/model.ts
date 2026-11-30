@@ -236,6 +236,8 @@ export interface EquipmentInstance {
   cards?: Record<string, string>
   /** Ross Ultrix: multiviewer heads (Ultriscape licenses). Each one takes a router output, labelled MV 1, MV 2… */
   multiviews?: number
+  /** Design options (A/B): only in this option (unset = in every option). */
+  option?: string
   /** Device group (a box drawn round it on every page and view it appears on). */
   cluster?: string
   /** Wall boxes / plates: this box's fabrication-sheet notes (replaces the automatic ones when set). */
@@ -334,6 +336,8 @@ export interface Cable {
   color?: string
   /** Pull schedule: the route it takes and install progress. */
   pull?: CablePull
+  /** Design options (A/B): only in this option (unset = follows the devices it connects). */
+  option?: string
   /** Made by the LED plan (processor → wall data); re-made as the plan changes. */
   ledAuto?: boolean
 }
@@ -452,6 +456,12 @@ export interface Project {
   clusters?: Cluster[]
   /** VLAN IP plan (Network schedule › VLANs…). */
   vlans?: VlanPlan[]
+  /** Design options (A/B): alternatives that share the rest of the design (see options.ts). */
+  options?: import('./options').DesignOption[]
+  /** The option shown now; its devices and cables are in `equipment` / `cables`. */
+  activeOption?: string
+  /** Devices and cables of the options not shown, kept aside until switched to. */
+  optionStash?: Record<string, { equipment: EquipmentInstance[]; cables: Cable[]; patchBays?: PatchBay[] }>
 }
 
 // --- Patch bays (types here to keep the document schema in one file) ---

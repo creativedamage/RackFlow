@@ -1413,3 +1413,22 @@ input.mono { font-family: var(--mono); }
 .led-issues button.link { color: var(--text); text-decoration: none; text-align: left; display: inline-flex; gap: 6px; align-items: flex-start; }
 .led-issues button.link:hover { text-decoration: underline; }
 .led-issue { display: inline-flex; gap: 4px; align-items: center; color: #e03131; }
+
+/* A/B design options */
+.tb-options { gap: 4px; }
+.toolbar .tb-options .segmented { background: none; box-shadow: none; border: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+.tb-options .segmented button { padding: 4px 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt-letter { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; margin-right: 3px; background: var(--accent, #0a84ff); color: #fff; vertical-align: 1px; }
+.tb-options .opt-more { width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; }
+.alt-search { display: flex; gap: 10px; align-items: center; margin: 10px 0 6px; }
+.alt-search input[type=text], .alt-search input:not([type]) { flex: 1; }
+.alt-search .check { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; font-size: 12px; }
+.alt-results { list-style: none; margin: 0 0 12px; padding: 0; max-height: 300px; overflow: auto; border: 1px solid var(--line-2); border-radius: 8px; }
+.alt-results li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 10px; padding: 6px 10px; font-size: 12px; cursor: pointer; border-bottom: 1px solid var(--line-2); }
+.alt-results li:last-child { border-bottom: none; }
+.alt-results li:hover { background: rgba(127, 127, 127, 0.08); }
+.alt-results li.on { background: var(--accent, #0a84ff); color: #fff; }
+.alt-results li.on .muted { color: rgba(255, 255, 255, 0.8); }
+.modal.wide:has(.alt-dialog) { height: auto; max-height: 88vh; width: min(720px, 96vw); }
+.form.alt-dialog { overflow: auto; padding: 6px 20px 10px; width: 100%; box-sizing: border-box; }
+.alt-results li.alt-head { display: block; cursor: default; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); background: rgba(127, 127, 127, 0.06); }

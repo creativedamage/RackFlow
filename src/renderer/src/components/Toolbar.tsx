@@ -6,6 +6,7 @@ import { openExport } from '../print/ExportAllDialog'
 import { Segmented, TextInput } from './ui'
 import { IssuesButton } from './IssuesButton'
 import { AppMenuButton, UpdatePill } from './UpdatePill'
+import { OptionSwitch } from '../options/DesignOptions'
 
 export function Toolbar() {
   const mode = useStore((s) => s.mode)
@@ -42,6 +43,7 @@ export function Toolbar() {
 
       <div className="toolbar-right">
         <UpdatePill />
+        <OptionSwitch />
         <div className="tb-island tb-tools">
           <IssuesButton />
           <button className="icon-btn qp-btn" onClick={() => openExport()} title="Export / Print (⌘P)" aria-label="Export">
