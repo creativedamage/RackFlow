@@ -2,7 +2,7 @@ import { deviceMenu } from '../product/productActions'
 import { editPlacedDevice } from '../product/openEditor'
 import { showContextMenu } from '../components/ContextMenu'
 import { useEffect, useMemo, useState } from 'react'
-import { faceSVG, faceProduct, productFace, fmtWt, type EquipmentInstance } from '@core/index'
+import { deviceArtSVG, faceSVG, faceProduct, productFace, fmtWt, type EquipmentInstance } from '@core/index'
 import { ACCESSORY_KINDS, accessoryLabel, canHaveLogo, addAccessory, addRack, fillWithBlanks, RackLayout, type AccessoryKind, type EquipmentId, type Rack, type RackAccessory, type RackFace } from '@core/index'
 import { RackPrintDialog } from './RackPrint'
 import { uploadLogo } from './AccessoryInspector'
@@ -324,7 +324,11 @@ function RackColumn({ rack, face, unitPx, heat }: { rack: Rack; face: RackFace; 
               title={id ? 'Click to edit in the inspector · double-click to edit the device · drag to move · shift-click or drag a box to pick several · right-click to flip front/rear · Delete removes from rack' : undefined}
               tabIndex={id ? 0 : -1}
             >
-              {(() => { const eq = id ? project.equipment.find((e) => e.id === id) : undefined; const f = eq && !o.halfSlot ? productFace(eq.product) : null
+              {(() => { const eq = id ? project.equipment.find((e) => e.id === id) : undefined
+                // A manufacturer's panel drawing (Ross Ultrix FR2) with its fitted cards.
+                const art = eq && !o.halfSlot ? deviceArtSVG(eq) : ''
+                if (art) return <div className="rack-face" dangerouslySetInnerHTML={{ __html: art }} />
+                const f = eq && !o.halfSlot ? productFace(eq.product) : null
                 return f?.rack ? <div className="rack-face" dangerouslySetInnerHTML={{ __html: faceSVG(faceProduct(eq!), { pad: 0, stretch: true, bare: true }) }} /> : null })()}
               <b>{o.name}</b>{id && <span className="rack-model ellipsis">{project.equipment.find((e) => e.id === id)?.product.model}</span>}
               {height > 16 && <span className="muted">{o.typicalWatts.toFixed(0)} W · {fmtWt(o.weightKG)}</span>}

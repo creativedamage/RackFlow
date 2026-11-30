@@ -30,6 +30,8 @@ export interface PortTemplate {
   maxConnections: number
   /** For power outlets: watts available from this outlet. */
   powerCapacityWatts?: number
+  /** Ross Ultrix: this output drives multiviewer head N; its own name and section, to put back later. */
+  mv?: { n: number; label: string; group?: string }
 }
 
 export type EquipmentCategory =
@@ -232,6 +234,8 @@ export interface EquipmentInstance {
   notes: string
   /** Option cards fitted, slot number ("1", "2"…) → card key (see CARD_CATALOG). */
   cards?: Record<string, string>
+  /** Ross Ultrix: multiviewer heads (Ultriscape licenses). Each one takes a router output, labelled MV 1, MV 2… */
+  multiviews?: number
   /** Device group (a box drawn round it on every page and view it appears on). */
   cluster?: string
   /** Wall boxes / plates: this box's fabrication-sheet notes (replaces the automatic ones when set). */

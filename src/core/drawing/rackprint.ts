@@ -2,6 +2,7 @@
 // ears with screws, tag on the left, manufacturer / model / type centred,
 // blank, brush, vent and logo panels drawn and labelled.
 
+import { deviceArt } from '../deviceart'
 import { productFace } from '../platelayout'
 import { faceProduct } from '../boxports'
 import { CATEGORIES, type Project, type Rack, type RackFace } from '../model'
@@ -157,6 +158,13 @@ function drawOccupant(svg: Svg, p: Project, rack: Rack, occ: RackOccupant, x: nu
   if (!eq) return
   const tagSize = Math.min(17, Math.max(10, h * 0.34))
   const half = !!occ.halfSlot
+  // A manufacturer's panel drawing (Ross Ultrix FR2…), with its fitted cards.
+  const art = !half ? deviceArt(eq) : null
+  if (art) {
+    svg.raw(`<g transform="translate(${x} ${y}) scale(${w / art.w} ${h / art.h})"><rect width="${art.w}" height="${art.h}" fill="#fff"/>${art.inner}</g>`)
+    svg.text(inner.x + 2, inner.y + 3.2, eq.tag, { size: 4.2, baseline: 'middle', weight: 'bold' })
+    return
+  }
   // Rack connector panels and fiber enclosures: draw the real face (modules, connectors, engravings).
   const face = productFace(faceProduct(eq))
   if (face?.rack && !half) {

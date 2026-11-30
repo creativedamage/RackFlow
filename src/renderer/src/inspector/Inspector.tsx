@@ -1,6 +1,6 @@
 import { editPlacedDevice } from '../product/openEditor'
 import { useState } from 'react'
-import { CABLE_CATALOG, CABLE_COLORS, cableSpec, CATEGORIES, CONNECTOR_TYPES, connectorIsPower, exactFitCable, fittingCables, cablesAt, connectorName, DOMAINS, heatBTU, orientation, portDomain, resolve, SIGNALS, validateCable, findRack, addToGroup, groupsOf, removeFromGroup, groupColor, slotsOf, slotGroups, positionName, cardsFor, cardByKey, setCard, circuitLoads, circuitName, isPowerSource, sourceRating, sourcesFor, type Cable, type EquipmentId, type EquipmentInstance, fmtLen, fmtLenPair, fmtWt } from '@core/index'
+import { CABLE_CATALOG, CABLE_COLORS, cableSpec, CATEGORIES, CONNECTOR_TYPES, connectorIsPower, exactFitCable, fittingCables, cablesAt, connectorName, DOMAINS, heatBTU, orientation, portDomain, resolve, SIGNALS, validateCable, findRack, addToGroup, groupsOf, removeFromGroup, groupColor, slotsOf, slotGroups, positionName, cardsFor, cardByKey, setCard, isUltrix, setMultiviews, ultrixSize, circuitLoads, circuitName, isPowerSource, sourceRating, sourcesFor, type Cable, type EquipmentId, type EquipmentInstance, fmtLen, fmtLenPair, fmtWt } from '@core/index'
 import { useStore } from '../store'
 import { RackSettings } from '../rack/RackView'
 import { AccessoryInspector } from '../rack/AccessoryInspector'
@@ -310,6 +310,20 @@ function OptionCards({ eq }: { eq: EquipmentInstance }) {
         </Field>
       )
     }))}
+    {isUltrix(eq) && <UltrixMultiviews eq={eq} />}
     <p className="muted small">A fitted card’s connectors appear on this device on the diagram, grouped under its slot, ready to wire.</p>
   </>)
+}
+
+/** Ross Ultrix: Ultriscape multiviewer heads. Each takes one router output (relabelled MV 1, MV 2…). */
+function UltrixMultiviews({ eq }: { eq: EquipmentInstance }) {
+  const apply = useStore((s) => s.apply)
+  const size = ultrixSize(eq)
+  const n = eq.multiviews ?? 0
+  return (
+    <Field label="Multiviewer heads" hint={`${size.inputs} × ${size.outputs} router${size.mv ? ` + ${size.mv} multiviewer output${size.mv === 1 ? '' : 's'} (MV 1${size.mv > 1 ? `–MV ${size.mv}` : ''}, the last SDI outputs)` : ''}. One per Ultriscape licence; each uses a router output.`}>
+      <Select value={String(n)} onChange={(v: string) => apply(Number(v) ? `Set ${v} Multiviewer${Number(v) === 1 ? '' : 's'}` : 'Remove Multiviewers', (d) => setMultiviews(d, eq.id, Number(v)))}
+        options={Array.from({ length: size.max + 1 }, (_, i) => ({ value: String(i), label: i === 0 ? 'None' : `${i} (Ultriscape licence${i === 1 ? '' : 's'})` }))} />
+    </Field>
+  )
 }

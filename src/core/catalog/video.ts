@@ -88,7 +88,7 @@ export const VIDEO: ProductDefinition[] = [
   // Ultrix: a built-in 16×16 HD-BNC board + 2 AUX SFP ports (FR1, FR2) and card slots for HDX-IO, SFP-IO,
   // IP-IO, IPX-IO, MODX-IO and Carbonite SDPE blades. Power: external PSU bricks (shown as two inlets).
   ultrix(P(ROSS, 'Ultrix FR1', 'matrixSwitcher', 'Software-defined router, 1RU: built-in 16×16 12G-SDI + 1 card slot (up to 36×36)', '16 hdbncIn, 16 hdbncOut, 2 sfpAux, refIn, 2 lan, iec2', { ru: 1, w: 150, tags: 'ross, router, ultrix' }), 1),
-  ultrix(P(ROSS, 'Ultrix FR2', 'matrixSwitcher', 'Software-defined router, 2RU (ULTRIX-NS-FR2 new style): built-in 16×16 HD-BNC + 2 AUX, 3 card slots (up to 72×72); Ultrimix and Ultriclean included', '16 hdbncIn, 16 hdbncOut, 2 sfpAux, refIn, 2 lan, iec2', { ru: 2, d: 201, kg: 5.44, w: 250, tags: 'ross, router, ultrix, carbonite' }), 3),
+  ultrix(P(ROSS, 'Ultrix FR2', 'matrixSwitcher', 'Software-defined router, 2RU (ULTRIX-NS-FR2 new style): built-in 16×16 Mini-SDI (HD-BNC) + 2 AUX, 3 card slots (up to 72×72); Ultrimix and Ultriclean included', '16 hdbncIn, 16 hdbncOut, 2 sfpAux, 2 refIn, 2 lan, iec2', { ru: 2, d: 201, kg: 5.44, w: 250, tags: 'ross, router, ultrix, carbonite' }), 3),
   ultrix(P(ROSS, 'Ultrix FR5', 'matrixSwitcher', 'Software-defined router, 5RU: 9 card slots (up to 144×144)', 'refIn, 2 lan, iec2', { ru: 5, kg: 6.35, w: 500, tags: 'ross, router, ultrix, carbonite, acuity' }), 9),
   P(ROSS, 'Ultricore BCS', 'controlProcessor', 'Ultricore hardware control platform for Ultrix (router control, tie-lines, panels)', '2 lan, iec2', { ru: 1, w: 120, tags: 'ross, ultrix, ultricore, control' }),
   P(ROSS, 'NK-3G72', 'matrixSwitcher', '72×72 3G-SDI router', '72 sdi3In, 72 sdi3Out, refIn, lan, iec2', { ru: 4, w: 200 }),

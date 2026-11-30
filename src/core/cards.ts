@@ -196,7 +196,7 @@ const hdbnc = (n: number, dir: 'input' | 'output', sig: SignalType[] = UX12): CP
 const UXC = (k: string, name: string, model: string, summary: string, ports: CP[], note?: string): OptionCard => ({ key: `ultrix.${k}`, family: ULTRIX, name, model, summary, ports, ...(note ? { note } : {}) })
 const UX_AUX_NOTE = 'AUX ports are SFP cages: fit a 12G-SDI, HDMI or MADI SFP module (ordered separately). They can also be Ultriscape multiviewer heads.'
 CARD_CATALOG.push(
-  UXC('hdx-io', 'HDX-IO (16×16 12G-SDI, 4 AUX)', 'ULTRIX-HDX-IO', '2nd-gen I/O board: 16 in / 16 out 12G-SDI on HD-BNC + 4 AUX ports; frame syncs, audio, Ultriscape (incl. NDI streaming) and ProcMode', [...hdbnc(16, 'input'), ...hdbnc(16, 'output'), ...UX_AUX4], `${UX_AUX_NOTE} HD-BNC needs HD-BNC-to-BNC cables to reach plain BNC gear.`),
+  UXC('hdx-io', 'HDX-IO (16×16 12G-SDI, 4 AUX)', 'ULTRIX-HDX-IO', '2nd-gen I/O board: 16 in / 16 out 12G-SDI on Mini-SDI (HD-BNC) + 4 AUX ports; frame syncs, audio, Ultriscape (incl. NDI streaming) and ProcMode', [...hdbnc(16, 'input'), ...hdbnc(16, 'output'), ...UX_AUX4], `${UX_AUX_NOTE} The SDI ports are Mini-SDI (HD-BNC): BNC gear connects with SDI to Mini-SDI cables (RG-58 mini coax), picked automatically.`),
   UXC('hdb-io', 'HDB-IO (16×16 3G-SDI)', 'ULTRIX-HDB-IO', 'Earlier 16 in / 16 out 3G-SDI card on HD-BNC + 2 AUX ports', [...hdbnc(16, 'input', UX3), ...hdbnc(16, 'output', UX3), ...UX_AUX], UX_AUX_NOTE),
   UXC('sfp-io', 'SFP-IO (16 SFP cages)', 'ULTRIX-SFP-IO', '16 two-way SFP cages (SDI, HDMI or fibre modules) + 2 AUX ports',
     [...Array.from({ length: 16 }, (_, i) => ({ id: `sfp${i + 1}`, label: `SFP ${i + 1}`, connector: 'sfpCage' as ConnectorType, signals: [...UX12, 'hdmi20', 'madi'] as SignalType[], direction: 'bidirectional' as const })), ...UX_AUX],
@@ -292,6 +292,51 @@ export function applyCards(eq: EquipmentInstance) {
     if (card) added.push(...cardPorts(eq, n, card))
   }
   eq.product.ports = [...own, ...added]
+  applyMultiviews(eq)
+}
+
+// ── Ross Ultrix multiviewers ──
+// Each Ultriscape multiviewer head uses one router output, so a 64×64 with two licences is a 64×62 router
+// plus two multiviewer outputs. The last SDI outputs become MV 1, MV 2… (in the "Multiviewer" section).
+
+/** Most Ultriscape heads per frame (Ross: 12 on the 2RU frame). */
+export const ULTRIX_MAX_MV: Record<string, number> = { 'Ultrix FR1': 12, 'Ultrix FR2': 12, 'Ultrix FR5': 24 }
+export const isUltrix = (eq: EquipmentInstance) => eq.product.manufacturer === 'Ross Video' && eq.product.model in ULTRIX_FRAMES
+
+/** The router's SDI outputs on HD-BNC, built-in board first, then slot by slot (the order they're numbered). */
+const sdiOutputs = (eq: EquipmentInstance) => eq.product.ports.filter((x) => x.direction === 'output' && x.connector === 'hdbnc')
+
+/** Relabels the last N SDI outputs as multiviewer heads (and puts back any that no longer are). */
+export function applyMultiviews(eq: EquipmentInstance) {
+  for (const x of eq.product.ports) {
+    if (x.mv) { x.label = x.mv.label; x.group = x.mv.group; delete x.mv; if (x.group === undefined) delete x.group }
+  }
+  if (!isUltrix(eq)) return
+  const outs = sdiOutputs(eq)
+  const n = Math.max(0, Math.min(eq.multiviews ?? 0, outs.length))
+  outs.slice(outs.length - n).forEach((x, i) => {
+    x.mv = { n: i + 1, label: x.label, ...(x.group !== undefined ? { group: x.group } : {}) }
+    x.label = `MV ${i + 1}`
+    x.group = 'Multiviewer'
+  })
+}
+
+/** Sets how many multiviewer heads (Ultriscape licences) an Ultrix has. Cables stay on their outputs. */
+export function setMultiviews(p: Project, eqId: string, count: number) {
+  const eq = p.equipment.find((e) => e.id === eqId)
+  if (!eq || !isUltrix(eq)) return
+  const max = Math.min(ULTRIX_MAX_MV[eq.product.model] ?? 12, sdiOutputs(eq).length)
+  const n = Math.max(0, Math.min(Math.floor(count), max))
+  eq.multiviews = n || undefined
+  applyMultiviews(eq)
+}
+
+/** An Ultrix's size as a router: SDI inputs × outputs left for routing, and the multiviewer heads. */
+export function ultrixSize(eq: EquipmentInstance): { inputs: number; outputs: number; mv: number; max: number } {
+  const ports = eq.product.ports.filter((x) => x.connector === 'hdbnc')
+  const outs = ports.filter((x) => x.direction === 'output')
+  const mv = outs.filter((x) => x.mv).length
+  return { inputs: ports.filter((x) => x.direction === 'input').length, outputs: outs.length - mv, mv, max: Math.min(ULTRIX_MAX_MV[eq.product.model] ?? 12, outs.length) }
 }
 
 /** Fits a card in a slot (null = empty the slot). Cables on ports that go away are removed. */
