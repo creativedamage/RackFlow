@@ -109,3 +109,19 @@ it('A/B options: an Ultrix already in the design (cards fitted) can be the B sid
   expect(p.equipment.some((e) => e.id === ux.id)).toBe(false)
   expect(p.cables.every((c) => c.from.equipment !== ux.id && c.to.equipment !== ux.id)).toBe(true)
 })
+
+it('A/B options: works inside an undoable edit (immer draft), as the app runs it', async () => {
+  const { produce } = await import('immer')
+  const p0 = newProject()
+  const kumo = addEquipment(p0, prod('KUMO 3232-12G'), { x: 0, y: 0 })
+  const atem = addEquipment(p0, prod('ATEM Television Studio 4K8'), { x: 400, y: 0 })
+  const out = (id: string, n: number) => p0.equipment.find((e) => e.id === id)!.product.ports.filter((x) => x.direction === 'output' && x.signals[0]?.startsWith('sdi'))[n - 1]
+  const inn = (id: string, n: number) => p0.equipment.find((e) => e.id === id)!.product.ports.filter((x) => x.direction === 'input' && x.signals[0]?.startsWith('sdi'))[n - 1]
+  connect(p0, { equipment: kumo.id, port: out(kumo.id, 1).id }, { equipment: atem.id, port: inn(atem.id, 1).id })
+  let moved = 0
+  const p1 = produce(p0, (d) => { moved = createAlternate(d as Project, kumo.id, prod('Ultrix FR2'), { a: 'KUMO', b: 'Ultrix' })!.moved.length })
+  expect(moved).toBe(1)
+  expect(p1.equipment.some((e) => e.id === kumo.id)).toBe(false)
+  const p2 = produce(p1, (d) => switchOption(d as Project, d.options![0].id))
+  expect(p2.equipment.some((e) => e.id === kumo.id)).toBe(true)
+})

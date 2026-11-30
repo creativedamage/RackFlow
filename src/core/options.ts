@@ -154,7 +154,7 @@ export function createAlternate(p: Project, id: string, product: ProductDefiniti
     const other = p.equipment.find((e) => e.id === otherAddr.equipment)
     const otherName = `${other?.tag ?? '?'} ${port(other!, otherAddr.port)?.label ?? ''}`.trim()
     if (!np) { left.push({ cable: c.label, port: op.label, to: otherName }); continue }
-    const nc: Cable = { ...structuredClone(c), id: newId<CableId>(), [side]: { equipment: dev.id, port: np.id }, option: b.id }
+    const nc: Cable = { ...(JSON.parse(JSON.stringify(c)) as Cable), id: newId<CableId>(), [side]: { equipment: dev.id, port: np.id }, option: b.id }
     // The right cable for the new ends (e.g. SDI to Mini-SDI); keep the old one if it still fits.
     const ends = side === 'from' ? [np, port(other!, otherAddr.port)!] : [port(other!, otherAddr.port)!, np]
     const fits = ends[0] && ends[1] ? fittingCables(ends[0], ends[1]) : []

@@ -107,10 +107,17 @@ function AlternateDialog({ eq, onClose }: { eq: EquipmentInstance; onClose: () =
     // Read what's needed inside the change: the draft is gone afterwards.
     const out: { res?: { id: EquipmentInstance['id']; moved: { from: string }[]; left: { port: string; to: string }[] } } = {}
     const b = bName.trim() || model
-    apply(on ? `Swap in ${model}` : `Option with ${model}`, (d) => {
-      const r = createAlternate(d, eq.id, placed ? { existing: placed.id } : pick!, { a: aName, b }, on && into ? into : undefined)
-      if (r) out.res = { id: r.device.id, moved: [...r.moved], left: [...r.left] }
-    })
+    try {
+      apply(on ? `Swap in ${model}` : `Option with ${model}`, (d) => {
+        const r = createAlternate(d, eq.id, placed ? { existing: placed.id } : pick!, { a: aName, b }, on && into ? into : undefined)
+        if (r) out.res = { id: r.device.id, moved: r.moved.map((m) => ({ ...m })), left: r.left.map((l) => ({ ...l })) }
+      })
+    } catch (e) {
+      console.error(e)
+      notify(`Couldn’t make the option: ${(e as Error).message}`, { kind: 'warning' })
+      onClose()
+      return
+    }
     const res = out.res
     if (res) {
       useStore.getState().select([res.id], null)
