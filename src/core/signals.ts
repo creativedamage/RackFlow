@@ -62,6 +62,8 @@ export const SIGNALS = {
   ethernet100M: s('Ethernet 100M', 'network', 'ethernet', 1),
   ethernet1G: s('Ethernet 1G', 'network', 'ethernet', 2),
   ethernet10G: s('Ethernet 10G', 'network', 'ethernet', 3),
+  ethernet25G: s('Ethernet 25G', 'network', 'ethernet', 4),
+  ethernet100G: s('Ethernet 100G', 'network', 'ethernet', 5),
   dante: s('Dante', 'network', 'ipProtocol'),
   soundGrid: s('Waves SoundGrid', 'network', 'ipProtocol'),
   aes67: s('AES67', 'network', 'ipProtocol'),
@@ -116,6 +118,12 @@ export const CONNECTORS = {
   dvi: c('DVI', ['dviD']),
   bnc: c('BNC', ['sdi12G']),
   din1023: c('DIN 1.0/2.3 (Mini BNC)', ['sdi3G']),
+  /** High-density BNC (Ross Ultrix, Blackmagic Videohub 12G…); needs an HD-BNC-to-BNC cable to reach plain BNC. */
+  hdbnc: c('HD-BNC', ['sdi12G']),
+  /** An empty SFP cage: what it carries depends on the module fitted (SDI on HD-BNC / DIN, HDMI, MADI, fibre). */
+  sfpCage: c('SFP cage (module)', ['sdi12G']),
+  sfp28: c('SFP28 (25GbE)', ['ethernet25G']),
+  qsfp28: c('QSFP28 (100GbE)', ['ethernet100G']),
   hd15: c('HD15 (VGA)', ['analogComposite']),
   xlr3: c('XLR-3', ['analogLine', 'analogMic']),
   miniXlr: c('Mini XLR (TA3)', ['analogMic', 'analogLine']),
@@ -191,7 +199,7 @@ export const suggestedSignals = (t: ConnectorType): SignalType[] => [...meta(t).
 
 /** Gender a panel-mounted jack of this type usually has (for new ports). */
 export function typicalPanelGender(t: ConnectorType): Gender {
-  const female: ConnectorType[] = ['hdmi', 'displayPort', 'dvi', 'bnc', 'hd15', 'trs6_35', 'trs3_5', 'bantamTT', 'rca', 'rj45', 'etherCON',
+  const female: ConnectorType[] = ['hdmi', 'displayPort', 'dvi', 'bnc', 'hdbnc', 'sfpCage', 'sfp28', 'qsfp28', 'hd15', 'trs6_35', 'trs3_5', 'bantamTT', 'rca', 'rj45', 'etherCON',
     'lcDuplex', 'scDuplex', 'mdc', 'mpo8', 'mpo12', 'mpo24', 'opticalCON', 'hma', 'stFiber', 'usbA', 'usbB', 'usbC', 'db9', 'db25', 'sma', 'tnc', 'speakonNL2', 'speakonNL4', 'nema5_15', 'nema5_20', 'nemaL5_20', 'nemaL5_30', 'nemaL6_20', 'nemaL6_30', 'nemaL14_30', 'nemaL21_30', 'schuko']
   return female.includes(t) ? 'female' : 'male'
 }

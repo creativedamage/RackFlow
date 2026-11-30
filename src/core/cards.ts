@@ -183,6 +183,39 @@ CARD_CATALOG.push(
   PC('decklink-sdi-4k', 'DeckLink SDI 4K', 'BDLKSDI4K', '6G-SDI capture and playback (1 in, 1 out)', [io('in', 'SDI In', 'bnc', ['sdi6G'], 'input'), io('out', 'SDI Out', 'bnc', ['sdi6G'], 'output'), REF()]),
 )
 
+// ── Ross Ultrix I/O and processing cards (Ultrix FR1 / FR2 / FR5 frames) ──
+// From Ross's Ultrix specifications and FR1/FR2/FR5 installation guide. AUX ports are SFP cages: what
+// they carry (12G-SDI, HDMI, 64-ch MADI, Ultriscape multiviewer heads) depends on the SFP module fitted.
+export const ULTRIX = 'ultrix'
+/** Ultrix SDI ports are multi-rate (270 Mb/s up to 12G), so they mate with HD, 3G and 12G gear. */
+const UX12: SignalType[] = ['sdi12G', 'sdi6G', 'sdi3G', 'sdiHD'], UX3: SignalType[] = ['sdi3G', 'sdiHD']
+const auxPorts = (letters: string[]): CP[] => letters.map((ab) => ({ id: `aux${ab.toLowerCase()}`, label: `AUX ${ab}`, connector: 'sfpCage' as ConnectorType, signals: [...UX12, 'hdmi20', 'madi'] as SignalType[], direction: 'bidirectional' as const }))
+const UX_AUX = auxPorts(['A', 'B']), UX_AUX4 = auxPorts(['A', 'B', 'C', 'D'])
+const hdbnc = (n: number, dir: 'input' | 'output', sig: SignalType[] = UX12): CP[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `${dir === 'input' ? 'in' : 'out'}${i + 1}`, label: `SDI ${dir === 'input' ? 'In' : 'Out'} ${i + 1}`, connector: 'hdbnc' as ConnectorType, signals: sig, direction: dir }))
+const UXC = (k: string, name: string, model: string, summary: string, ports: CP[], note?: string): OptionCard => ({ key: `ultrix.${k}`, family: ULTRIX, name, model, summary, ports, ...(note ? { note } : {}) })
+const UX_AUX_NOTE = 'AUX ports are SFP cages: fit a 12G-SDI, HDMI or MADI SFP module (ordered separately). They can also be Ultriscape multiviewer heads.'
+CARD_CATALOG.push(
+  UXC('hdx-io', 'HDX-IO (16×16 12G-SDI, 4 AUX)', 'ULTRIX-HDX-IO', '2nd-gen I/O board: 16 in / 16 out 12G-SDI on HD-BNC + 4 AUX ports; frame syncs, audio, Ultriscape (incl. NDI streaming) and ProcMode', [...hdbnc(16, 'input'), ...hdbnc(16, 'output'), ...UX_AUX4], `${UX_AUX_NOTE} HD-BNC needs HD-BNC-to-BNC cables to reach plain BNC gear.`),
+  UXC('hdb-io', 'HDB-IO (16×16 3G-SDI)', 'ULTRIX-HDB-IO', 'Earlier 16 in / 16 out 3G-SDI card on HD-BNC + 2 AUX ports', [...hdbnc(16, 'input', UX3), ...hdbnc(16, 'output', UX3), ...UX_AUX], UX_AUX_NOTE),
+  UXC('sfp-io', 'SFP-IO (16 SFP cages)', 'ULTRIX-SFP-IO', '16 two-way SFP cages (SDI, HDMI or fibre modules) + 2 AUX ports',
+    [...Array.from({ length: 16 }, (_, i) => ({ id: `sfp${i + 1}`, label: `SFP ${i + 1}`, connector: 'sfpCage' as ConnectorType, signals: [...UX12, 'hdmi20', 'madi'] as SignalType[], direction: 'bidirectional' as const })), ...UX_AUX],
+    'Each cage takes an SFP module (ordered separately) that sets the connector and whether it is an input or an output.'),
+  UXC('ip-io', 'IP-IO (4× 25GbE)', 'ULTRIX-IP-IO', 'SMPTE ST 2110 / 2022-6 over 4× 25GbE SFP28 + 2 AUX ports',
+    [...Array.from({ length: 4 }, (_, i) => ({ id: `eth${i + 1}`, label: `25GbE ${i + 1}`, connector: 'sfp28' as ConnectorType, signals: ['ethernet25G', 'ethernet10G', 'st2110'] as SignalType[], direction: 'bidirectional' as const })), ...UX_AUX], UX_AUX_NOTE),
+  UXC('ipx-io', 'IPX-IO (4× 100GbE)', 'ULTRIX-IPX-IO', 'SMPTE ST 2110 over 4× 100GbE QSFP28 + 2 AUX ports',
+    [...Array.from({ length: 4 }, (_, i) => ({ id: `eth${i + 1}`, label: `100GbE ${i + 1}`, connector: 'qsfp28' as ConnectorType, signals: ['ethernet100G', 'ethernet25G', 'st2110'] as SignalType[], direction: 'bidirectional' as const })), ...UX_AUX],
+    `${UX_AUX_NOTE} Ultriscape outputs only on AUX A and AUX B. Check the current IPX-IO datasheet for its exact AUX count.`),
+  UXC('modx-io', 'MODX-IO (4 MOD bays)', 'ULTRIX-MODX-IO', 'Modular multiformat card: up to four ULTRIX-MOD sub-modules + 2 AUX ports',
+    [...Array.from({ length: 4 }, (_, i) => ({ id: `mod${i + 1}`, label: `MOD Bay ${i + 1}`, connector: 'sfpCage' as ConnectorType, signals: [...UX12, 'hdmi20', 'madi', 'st2110'] as SignalType[], direction: 'bidirectional' as const })), ...UX_AUX],
+    'Each MOD bay is shown as one connection; a sub-module can have several. Add extra ports by hand if you need each one.'),
+  UXC('sdpe', 'Carbonite SDPE blade', 'ULTRIX-SDPE', 'Software-defined production engine: an Ultrix Carbonite switcher (up to 2 per FR2, 4 per FR5)', [],
+    'No connectors of its own: the switcher uses the router’s inputs and outputs.'),
+)
+
+/** Ross Ultrix frames: card slots per frame (FR1 and FR2 also have a built-in 16×16 HD-BNC board). */
+export const ULTRIX_FRAMES: Record<string, number> = { 'Ultrix FR1': 1, 'Ultrix FR2': 3, 'Ultrix FR5': 9 }
+
 /** openGear frames: 10 card positions, each a card + rear module across two slots. */
 export const OPENGEAR_FRAMES: Record<string, number> = { 'openGear OG3-FR': 10, 'OG-X-FR': 10 }
 
@@ -215,6 +248,8 @@ export function slotsOf(eq: EquipmentInstance): { family: string; count: number;
   const model = eq.product.model.replace(/\s*\(.*\)$/, '')
   const n = eq.product.manufacturer === 'Allen & Heath' ? DLIVE_SLOTS[model] : undefined
   if (n) return { family: 'dlive', count: n, name: 'I/O Port' }
+  const ux = eq.product.manufacturer === 'Ross Video' ? ULTRIX_FRAMES[model] : undefined
+  if (ux) return { family: ULTRIX, count: ux, name: 'Slot' }
   const og = OPENGEAR_FRAMES[model]
   if (og) return { family: 'opengear', count: og, name: 'Slots', groups: [{ family: 'opengear', count: og, name: 'Slots', span: 2 }] }
   const dg = eq.product.manufacturer === 'DiGiCo' ? DIGICO_SLOTS[model] : undefined

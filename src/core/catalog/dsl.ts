@@ -36,6 +36,11 @@ export const PORTS: Record<string, PortDef> = {
   sdi6In: ['6G-SDI In', 'bnc', 'female', 'input', SDI6, 'Video In'],
   sdi6Out: ['6G-SDI Out', 'bnc', 'female', 'output', SDI6, 'Video Out'],
   sdi3In: ['3G-SDI In', 'bnc', 'female', 'input', SDI3, 'Video In'],
+  // HD-BNC, multi-rate (270 Mb/s – 12G) as on Ross Ultrix.
+  hdbncIn: ['SDI In', 'hdbnc', 'female', 'input', V('sdi12G sdi6G sdi3G sdiHD'), 'Video In'],
+  hdbncOut: ['SDI Out', 'hdbnc', 'female', 'output', V('sdi12G sdi6G sdi3G sdiHD'), 'Video Out'],
+  /** Ross Ultrix AUX port: an SFP cage for SDI, HDMI or MADI modules. */
+  sfpAux: ['AUX (SFP)', 'sfpCage', 'female', 'bidirectional', V('sdi12G sdi6G sdi3G sdiHD hdmi20 madi'), 'Video'],
   sdi3Out: ['3G-SDI Out', 'bnc', 'female', 'output', SDI3, 'Video Out'],
   refIn: ['Ref In', 'bnc', 'female', 'input', V('refSync analogComposite'), 'Sync'],
   refOut: ['Ref Out', 'bnc', 'female', 'output', V('refSync analogComposite'), 'Sync'],

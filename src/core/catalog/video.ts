@@ -11,6 +11,8 @@ const AJA = 'AJA Video Systems', ROL = 'Roland Professional A/V'
 /** Three PCIe slots (Sonnet Echo III: slot 1 is x16, slots 2–3 are x8) for DeckLink and other PCIe cards. */
 const pcie3 = (d: ProductDefinition): ProductDefinition => ({ ...d, slots: { family: 'pcie', count: 3, name: 'PCIe Slot' } })
 const SONNET = 'Sonnet Technologies'
+/** Ross Ultrix frames take Ultrix I/O cards and SDPE blades in their slots. */
+const ultrix = (d: ProductDefinition, n: number): ProductDefinition => ({ ...d, slots: { family: 'ultrix', count: n, name: 'Slot' } })
 
 export const VIDEO: ProductDefinition[] = [
   // ── Sonnet: rack enclosures for a Mac with three PCIe slots (Echo III T5, Thunderbolt 5) ──
@@ -83,9 +85,12 @@ export const VIDEO: ProductDefinition[] = [
   P(ROSS, 'Carbonite Ultra 60', 'videoSwitcher', '60-input 4K/HD production switcher frame', '60 sdiIn, 35 sdiOut, refIn, refLoop, 2 lan, gpi, iec2', { ru: 4, w: 400, tags: 'carbonite' }),
   P(ROSS, 'Carbonite Black Solo', 'videoSwitcher', 'Compact all-in-one production switcher', '6 sdi3In, 3 hdmiIn, 3 sdi3Out, hdmiOut, refIn, refLoop, lan, iec', { ru: 1, w: 60 }),
   P(ROSS, 'Acuity', 'videoSwitcher', 'Flagship production switcher frame', '48 sdi3In, 24 sdi3Out, refIn, 2 lan, gpi, iec2', { ru: 8, w: 600 }),
-  P(ROSS, 'Ultrix FR1', 'matrixSwitcher', 'Software-defined router/production platform, 1RU', '16 sdiIn, 16 sdiOut, 2 refIn, 2 refLoop, 2 lan, iec2', { ru: 1, w: 150 }),
-  P(ROSS, 'Ultrix FR2', 'matrixSwitcher', 'Software-defined router/production platform, 2RU', '32 sdiIn, 32 sdiOut, 2 refIn, 2 refLoop, 2 lan, iec2', { ru: 2, w: 250 }),
-  P(ROSS, 'Ultrix FR5', 'matrixSwitcher', 'Software-defined router/production platform, 5RU', '80 sdiIn, 80 sdiOut, 2 refIn, 2 refLoop, 2 lan, iec2', { ru: 5, w: 500 }),
+  // Ultrix: a built-in 16×16 HD-BNC board + 2 AUX SFP ports (FR1, FR2) and card slots for HDX-IO, SFP-IO,
+  // IP-IO, IPX-IO, MODX-IO and Carbonite SDPE blades. Power: external PSU bricks (shown as two inlets).
+  ultrix(P(ROSS, 'Ultrix FR1', 'matrixSwitcher', 'Software-defined router, 1RU: built-in 16×16 12G-SDI + 1 card slot (up to 36×36)', '16 hdbncIn, 16 hdbncOut, 2 sfpAux, refIn, 2 lan, iec2', { ru: 1, w: 150, tags: 'ross, router, ultrix' }), 1),
+  ultrix(P(ROSS, 'Ultrix FR2', 'matrixSwitcher', 'Software-defined router, 2RU (ULTRIX-NS-FR2 new style): built-in 16×16 HD-BNC + 2 AUX, 3 card slots (up to 72×72); Ultrimix and Ultriclean included', '16 hdbncIn, 16 hdbncOut, 2 sfpAux, refIn, 2 lan, iec2', { ru: 2, d: 201, kg: 5.44, w: 250, tags: 'ross, router, ultrix, carbonite' }), 3),
+  ultrix(P(ROSS, 'Ultrix FR5', 'matrixSwitcher', 'Software-defined router, 5RU: 9 card slots (up to 144×144)', 'refIn, 2 lan, iec2', { ru: 5, kg: 6.35, w: 500, tags: 'ross, router, ultrix, carbonite, acuity' }), 9),
+  P(ROSS, 'Ultricore BCS', 'controlProcessor', 'Ultricore hardware control platform for Ultrix (router control, tie-lines, panels)', '2 lan, iec2', { ru: 1, w: 120, tags: 'ross, ultrix, ultricore, control' }),
   P(ROSS, 'NK-3G72', 'matrixSwitcher', '72×72 3G-SDI router', '72 sdi3In, 72 sdi3Out, refIn, lan, iec2', { ru: 4, w: 200 }),
   P(ROSS, 'NK-3G34', 'matrixSwitcher', '34×34 3G-SDI router', '34 sdi3In, 34 sdi3Out, refIn, lan, iec', { ru: 2, w: 100 }),
   P(ROSS, 'NK-3G16', 'matrixSwitcher', '16×16 3G-SDI router', '16 sdi3In, 16 sdi3Out, refIn, lan, iec', { ru: 1, w: 60 }),
