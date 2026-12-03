@@ -8,6 +8,7 @@
 
 import { fmtFtIn } from './units'
 import { newId, type EquipmentInstance, type ProductDefinition, type PortTemplate, type Project } from './model'
+import { circuitCap, dataCaps, ledReport, presetOf, resolveRuns, WALL_COLORS, type Chunking, type LedAttach, type LedRun, type LedZone, type PatternPreset, type StartCorner } from './ledplan'
 
 export interface LedPanel {
   key: string
@@ -26,6 +27,11 @@ export interface LedPanel {
   source: 'builtIn' | 'user'
   verified: boolean
   notes?: string
+  /** Max panels on one data port beyond pixel capacity (0 / unset = none). */
+  maxPerPort?: number
+  /** Max panels on one powerCON TRUE1 daisy chain (0 / unset = none). */
+  maxPerPowerLink?: number
+  depthMM?: number
 }
 
 export type Corner = 'bottomLeft' | 'bottomRight' | 'topLeft' | 'topRight'
@@ -33,11 +39,18 @@ export type ChainDirection = 'horizontal' | 'vertical'
 export type ChainPattern = 'snake' | 'raster'
 
 export interface ChainSettings {
-  start: Corner
+  /** Home-run corner; 'auto' = from rigging (ground → bottom left, flown → top left). */
+  start: StartCorner
   direction: ChainDirection
   pattern: ChainPattern
   /** Override for panels per chain (0 / undefined = calculated). */
   maxPanels?: number
+  /** Run pattern (unset = from direction + pattern, for older walls). */
+  preset?: PatternPreset
+  chunk?: Chunking
+  /** Hand-wired runs instead of the pattern. */
+  custom?: boolean
+  runs?: LedRun[]
 }
 
 export interface LedWall {
@@ -53,6 +66,27 @@ export interface LedWall {
   /** Wiring-diagram device that represents this wall. */
   equipmentId?: string
   notes?: string
+  /** Short code for circuit labels (MW-C1); unset = from the name. */
+  code?: string
+  color?: string
+  rigging?: 'ground' | 'flown'
+  /** Hinge angles between columns (cols-1), degrees; + concave. */
+  colAngles?: number[]
+  /** Hinge angles between rows (rows-1), bottom → top, degrees; + tilts toward the audience. */
+  rowAngles?: number[]
+  /** Header / wing: hangs off another wall's edge. */
+  attach?: LedAttach
+  /** Frames, bumpers, curve blocks (kg per panel). */
+  extraKgPerPanel?: number
+  /** LED processor driving the wall (feed 0). */
+  processorId?: string
+  /** Where the wall sits on its processor's input canvas (px). */
+  canvasX?: number
+  canvasY?: number
+  /** Panels driven by other processors. */
+  zones?: LedZone[]
+  /** Position in the content comp; unset = the stage layout. */
+  comp?: { x: number; y: number; hidden?: boolean }
 }
 
 const P = (manufacturer: string, model: string, pitchMM: number, widthMM: number, heightMM: number, weightKG: number, maxWatts: number, notes?: string): LedPanel => ({
@@ -106,10 +140,13 @@ export function derivePanel(p: LedPanel): LedPanel {
 export function newLedWall(p: Project, panel: LedPanel, cols = 8, rows = 4): LedWall {
   const n = (p.ledWalls?.length ?? 0) + 1
   const w: LedWall = {
-    id: newId(), name: `LED Wall ${n}`, panel: structuredClone(panel), cols, rows, removed: [],
-    data: { start: 'bottomLeft', direction: 'vertical', pattern: 'snake', portCapacityPx: 650_000, frameRate: 60, bitDepth: 8 },
-    power: { start: 'bottomLeft', direction: 'vertical', pattern: 'snake', voltage: 120, circuitAmps: 20 },
+    id: newId(), name: `LED Wall ${n}`, panel: structuredClone(panel), cols, rows, removed: [], color: WALL_COLORS[(n - 1) % WALL_COLORS.length],
+    data: { start: 'bottomLeft', direction: 'vertical', pattern: 'snake', preset: 'recommend', chunk: 'lines', portCapacityPx: 650_000, frameRate: 60, bitDepth: 8 },
+    power: { start: 'bottomLeft', direction: 'vertical', pattern: 'snake', preset: 'snakeV', chunk: 'lines', voltage: 120, circuitAmps: 20 },
   }
+  // A new wall goes on the project's first processor, if it has one.
+  const pr = p.ledProcessors?.[0]
+  if (pr) w.processorId = pr.id
   p.ledWalls = [...(p.ledWalls ?? []), w]
   return w
 }
@@ -122,22 +159,20 @@ export interface Chain { index: number; cells: Cell[] }
 export const cellKey = (c: Cell) => `${c.c},${c.r}`
 
 /** Panels per data chain: pixels one output can drive ÷ pixels per panel (frame rate & bit depth scale it). */
-export function dataLimit(w: LedWall): number {
-  if (w.data.maxPanels && w.data.maxPanels > 0) return w.data.maxPanels
-  const cap = w.data.portCapacityPx * (60 / Math.max(1, w.data.frameRate)) * (8 / Math.max(8, w.data.bitDepth))
-  return Math.max(1, Math.floor(cap / (w.panel.pxW * w.panel.pxH)))
+export function dataLimit(w: LedWall, p?: Project): number {
+  return Math.min(...dataCaps(p, w))
 }
 
 /** Panels per power chain: 80 % of the circuit ÷ each panel's max draw. */
-export function powerLimit(w: LedWall): number {
-  if (w.power.maxPanels && w.power.maxPanels > 0) return w.power.maxPanels
-  return Math.max(1, Math.floor((w.power.circuitAmps * 0.8 * w.power.voltage) / Math.max(1, w.panel.maxWatts)))
+export function powerLimit(w: LedWall, p?: Project): number {
+  return circuitCap(w, p)
 }
 
 /** All present cells in chain order: snake / raster from a corner, column- or row-first. */
 export function orderCells(w: LedWall, s: ChainSettings): Cell[] {
   const removed = new Set(w.removed)
-  const fromBottom = s.start.startsWith('bottom'), fromRight = s.start.endsWith('Right')
+  const start = s.start === 'auto' ? (w.rigging === 'flown' ? 'topLeft' : 'bottomLeft') : s.start
+  const fromBottom = start.startsWith('bottom'), fromRight = start.endsWith('Right')
   const out: Cell[] = []
   if (s.direction === 'vertical') {
     for (let i = 0; i < w.cols; i++) {
@@ -156,34 +191,21 @@ export function orderCells(w: LedWall, s: ChainSettings): Cell[] {
 }
 
 /**
- * Splits the order into chains. Column-first walls keep whole columns
- * together where they fit (cleaner home runs); otherwise chains just fill up.
+ * Splits the wall into runs (one per data port / power circuit): the wall's
+ * pattern (or its hand-wired runs), per processor section on a split wall.
+ * Pass the project so processor capacities and power settings apply.
  */
-export function chains(w: LedWall, kind: 'data' | 'power'): Chain[] {
-  const s = kind === 'data' ? w.data : w.power
-  const limit = kind === 'data' ? dataLimit(w) : powerLimit(w)
-  const order = orderCells(w, s)
-  const lineOf = (x: Cell) => (s.direction === 'vertical' ? x.c : x.r)
-  const lineLen = s.direction === 'vertical' ? w.rows : w.cols
-  const out: Chain[] = []
-  let cur: Cell[] = []
-  const flush = () => { if (cur.length) out.push({ index: out.length + 1, cells: cur }); cur = [] }
-  // Whole lines per chain when at least one line fits.
-  const perChainLines = Math.floor(limit / lineLen)
-  if (perChainLines >= 1) {
-    const lines: Cell[][] = []
-    for (const x of order) { const k = lineOf(x); const last = lines[lines.length - 1]; if (last && lineOf(last[0]) === k) last.push(x); else lines.push([x]) }
-    for (const line of lines) {
-      if (cur.length && (cur.length + line.length > limit || new Set(cur.map(lineOf)).size >= perChainLines)) flush()
-      cur.push(...line)
-    }
-    flush()
-    return out
+export function chains(w: LedWall, kind: 'data' | 'power', p?: Project): Chain[] {
+  if (p && p.ledWalls?.some((x) => x === w)) {
+    const wr = ledReport(p).walls.get(w.id)
+    if (wr) return (kind === 'data' ? wr.dataRuns : wr.powerRuns).map((r, i) => ({ index: i + 1, cells: r.cells }))
   }
-  for (const x of order) { cur.push(x); if (cur.length >= limit) flush() }
-  flush()
-  return out
+  const caps = kind === 'data' ? dataCaps(p, w) : [circuitCap(w, p)]
+  return resolveRuns(w, kind, caps).map((r, i) => ({ index: i + 1, cells: r.cells }))
 }
+
+/** Pattern in effect (older walls: from direction + pattern). */
+export const chainPreset = (s: ChainSettings) => presetOf(s)
 
 export interface WallStats {
   panels: number
@@ -202,17 +224,17 @@ export interface WallStats {
   aspect: string
 }
 
-export function wallStats(w: LedWall): WallStats {
+export function wallStats(w: LedWall, p?: Project): WallStats {
   const panels = w.cols * w.rows - w.removed.length
   const g = (a: number, b: number): number => (b ? g(b, a % b) : a)
   const pxW = w.cols * w.panel.pxW, pxH = w.rows * w.panel.pxH
   const d = g(pxW, pxH) || 1
   return {
     panels, pxW, pxH, widthM: (w.cols * w.panel.widthMM) / 1000, heightM: (w.rows * w.panel.heightMM) / 1000,
-    weightKG: panels * w.panel.weightKG, maxWatts: panels * w.panel.maxWatts, typWatts: panels * w.panel.typWatts,
+    weightKG: panels * (w.panel.weightKG + (w.extraKgPerPanel ?? 0)), maxWatts: panels * w.panel.maxWatts, typWatts: panels * w.panel.typWatts,
     maxAmps: (panels * w.panel.maxWatts) / w.power.voltage,
-    dataPorts: chains(w, 'data').length, circuits: chains(w, 'power').length,
-    dataLimit: dataLimit(w), powerLimit: powerLimit(w),
+    dataPorts: chains(w, 'data', p).length, circuits: chains(w, 'power', p).length,
+    dataLimit: dataLimit(w, p), powerLimit: powerLimit(w, p),
     aspect: `${(pxW / pxH).toFixed(2)}:1 (${pxW / d}:${pxH / d})`,
   }
 }
@@ -220,11 +242,13 @@ export function wallStats(w: LedWall): WallStats {
 // MARK: Wiring diagram device
 
 /** A device for the wiring diagram: one data input per processor output, one power input per circuit. */
-export function ledWallProduct(w: LedWall): ProductDefinition {
-  const st = wallStats(w)
+export function ledWallProduct(w: LedWall, p?: Project): ProductDefinition {
+  const st = wallStats(w, p)
+  const runs = p ? ledReport(p).walls.get(w.id)?.dataRuns : undefined
+  const cl = p ? ledReport(p).walls.get(w.id)?.powerRuns : undefined
   const ports: PortTemplate[] = [
-    ...Array.from({ length: st.dataPorts }, (_, i): PortTemplate => ({ id: `data.${i + 1}`, label: `Data ${i + 1}`, connector: w.panel.dataConnector, gender: 'female', direction: 'input', signals: ['ethernet1G'], group: 'Data', face: 'rear', maxConnections: 1 })),
-    ...Array.from({ length: st.circuits }, (_, i): PortTemplate => ({ id: `power.${i + 1}`, label: `Power ${i + 1}`, connector: w.panel.powerConnector, gender: 'male', direction: 'input', signals: w.power.voltage > 150 ? ['ac230V'] : ['ac120V'], group: 'Power', face: 'rear', maxConnections: 1 })),
+    ...Array.from({ length: st.dataPorts }, (_, i): PortTemplate => ({ id: `data.${i + 1}`, label: runs?.[i]?.processorId ? `Data ${i + 1} (${runs[i].label})` : `Data ${i + 1}`, connector: w.panel.dataConnector, gender: 'female', direction: 'input', signals: ['ethernet1G'], group: 'Data', face: 'rear', maxConnections: 1 })),
+    ...Array.from({ length: st.circuits }, (_, i): PortTemplate => ({ id: `power.${i + 1}`, label: cl?.[i]?.label ? `Power ${i + 1} (${cl[i].label})` : `Power ${i + 1}`, connector: w.panel.powerConnector, gender: 'male', direction: 'input', signals: w.power.voltage > 150 ? ['ac230V'] : ['ac120V'], group: 'Power', face: 'rear', maxConnections: 1 })),
   ]
   return {
     key: `ledwall.${w.id}`, manufacturer: w.panel.manufacturer, model: `${w.name} (${w.cols}×${w.rows} ${w.panel.model})`,
@@ -239,7 +263,7 @@ export function ledWallProduct(w: LedWall): ProductDefinition {
 export function syncLedWallDevice(p: Project, wallId: string, at = { x: 0, y: 0 }): EquipmentInstance | null {
   const w = p.ledWalls?.find((x) => x.id === wallId)
   if (!w) return null
-  const product = ledWallProduct(w)
+  const product = ledWallProduct(w, p)
   let eq = w.equipmentId ? p.equipment.find((e) => e.id === w.equipmentId) : undefined
   if (eq) {
     eq.product = product

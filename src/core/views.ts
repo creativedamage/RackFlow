@@ -56,6 +56,7 @@ export function isLedDataPort(e: EquipmentInstance, port: PortTemplate): boolean
   const net = port.signals.some((s) => SIGNALS[s]?.domain === 'network')
   if (!net) return false
   if (e.product.tags?.includes('ledwall')) return port.id.startsWith('data.')
+  if (e.product.tags?.includes('ledplan')) return /^(out|trunk)\.|^in$/.test(port.id)
   if (e.product.category === 'ledProcessor') return /output|out\b/i.test(port.label)
   return false
 }

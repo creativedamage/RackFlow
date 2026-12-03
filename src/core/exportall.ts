@@ -4,7 +4,7 @@ import { lenUnit, toLen, toWt, wtUnit } from './units'
 import type { Project } from './model'
 import { schematicSheets, defaultSchematic } from './drawing/schematic'
 import { rackElevationSheets, defaultRackPrint } from './drawing/rackprint'
-import { ledSheets, defaultLedPrint } from './drawing/ledmap'
+import { ledSheets, defaultLedPrint, type LedExtra } from './drawing/ledmap'
 import { defaultFabrication, fabricationSheets } from './drawing/fabrication'
 import { sheetsToHTML, sheetSize } from './drawing/sheet'
 import { defaultPrintOptions, layoutLabels, pagesToPrintHTML } from './patchbay/layout'
@@ -78,7 +78,7 @@ export function buildExport(p: Project, parts: ExportPart[], sheet = 'ansiB', se
     if (pages.length) out.push({ name: name('labels'), kind: 'pdf', content: pagesToPrintHTML(pages), count: pages.length })
   }
   if (parts.includes('led') && p.ledWalls?.length) {
-    const o = { ...defaultLedPrint(), sheet, walls: sel.walls }
+    const o = { ...defaultLedPrint(), sheet, walls: sel.walls, extras: p.ledProcessors?.length ? ['system', 'processors', 'structure', 'cables', 'bom'] as LedExtra[] : [] }
     const pages = ledSheets(p, o)
     if (pages.length) out.push({ name: name('led'), kind: 'pdf', content: sheetsToHTML(pages, sheetSize(o)), count: pages.length })
   }

@@ -330,6 +330,8 @@ export interface Cable {
   color?: string
   /** Pull schedule: the route it takes and install progress. */
   pull?: CablePull
+  /** Made by the LED plan (processor → wall data); re-made as the plan changes. */
+  ledAuto?: boolean
 }
 export interface CablePull { pathway?: string; pulled?: boolean; terminated?: boolean; tested?: boolean }
 
@@ -430,6 +432,12 @@ export interface Project {
   ledWalls?: import('./led').LedWall[]
   /** Custom LED panels made in this project. */
   ledPanels?: import('./led').LedPanel[]
+  /** LED processors (Brompton / NovaStar…) driving the walls. */
+  ledProcessors?: import('./ledplan').LedProcessor[]
+  /** Media servers feeding the LED processors. */
+  ledServers?: import('./ledplan').LedServer[]
+  /** LED plan settings (power derate, phases, comp size). */
+  ledSettings?: import('./ledplan').LedSettings
   /** Signal views: pages showing chosen devices with only some signal types. */
   views?: import('./views').SignalView[]
   /** This project's title block (layout + logo); unset = the standard one. */

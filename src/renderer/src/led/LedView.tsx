@@ -1,10 +1,13 @@
 import { Slide } from '../slide'
 import { useCallback, useMemo, useState } from 'react'
-import { LED_PANELS, PROCESSOR_PRESETS, derivePanel, defaultLedPrint, ledMapSVG, ledSheets, wallSources, newLedPanel, newLedWall, nodeGeom, placeInFreeSpace, syncLedWallDevice, wallStats, chains, chainColor, type ChainSettings, type Corner, type LedPanel, type LedPrintOptions, type LedView as View, type LedWall, fmtFtIn, fmtWt, fmtLenPair } from '@core/index'
+import { LED_PANELS, LED_EXTRAS, derivePanel, defaultLedPrint, ledSheets, newLedPanel, newLedWall, newLedProcessor, newLedServer, ledReport, procColor, processorSpec, type LedPanel, type LedPrintOptions, type LedExtra, type LedView as View, type LedWall, fmtFtIn, fmtWt, fmtLenPair } from '@core/index'
 import { useStore } from '../store'
-import { Empty, Field, Modal, NumberInput, Segmented, Select, TextInput, Toggle, LenInput, WtInput } from '../components/ui'
+import { Empty, Field, Modal, NumberInput, Segmented, Select, TextInput, Toggle, LenInput, WtInput, SeverityIcon } from '../components/ui'
 import { DrawingDialog } from '../print/DrawingDialog'
-import { viewCenterNow } from '../diagram/placement'
+import { LedMap } from './LedMap'
+import { ProcessorInspector, ServerInspector, SettingsInspector, WallInspector } from './LedInspector'
+import { CompMask, ProcessorMap, Resources } from './LedWorkspaces'
+import { ledApply, useLedUI, type LedTab } from './ledState'
 
 const NO_WALLS: LedWall[] = []
 const NO_PANELS: LedPanel[] = []
@@ -12,208 +15,122 @@ const NO_PANELS: LedPanel[] = []
 /** Adds a wall from a panel and selects it. Shared with the library's LED wall card. */
 export function createLedWall(panel: LedPanel, cols = 8, rows = 4) {
   let id = ''
-  useStore.getState().apply('New LED Wall', (d) => { id = newLedWall(d, panel, cols, rows).id })
+  ledApply('New LED Wall', (d) => { id = newLedWall(d, panel, cols, rows).id })
   useStore.getState().set({ mode: 'led', selectedLedWall: id })
+  useLedUI.getState().set({ focus: { kind: 'wall' }, tab: 'map' })
 }
 
-const CORNERS: { value: Corner; label: string }[] = [
-  { value: 'bottomLeft', label: 'Bottom left' }, { value: 'bottomRight', label: 'Bottom right' },
-  { value: 'topLeft', label: 'Top left' }, { value: 'topRight', label: 'Top right' },
-]
-
 /**
- * LED wall mapping: wall list on the left, the map in the middle (Data or
- * Power flow, click a panel to take it out / put it back), settings & stats on
- * the right.
+ * LED walls: walls, processors and media servers on the left; the workspace in
+ * the middle (Wall Map with Data / Power / Processors / Structure layers,
+ * Processor Map, Comp & Mask, Resources); the inspector on the right; checks
+ * in the status bar.
  */
 export function LedView() {
-  const walls = useStore((s) => s.project.ledWalls ?? NO_WALLS)
+  const project = useStore((s) => s.project)
+  const walls = project.ledWalls ?? NO_WALLS
+  const procs = project.ledProcessors ?? []
+  const servers = project.ledServers ?? []
   const sel = useStore((s) => s.selectedLedWall)
   const set = useStore((s) => s.set)
   const showList = useStore((s) => s.showSidebar)
   const showSettings = useStore((s) => s.showInspector)
   const peek = useStore((s) => s.peek)
-  const apply = useStore((s) => s.apply)
-  const [view, setView] = useState<View>('data')
   const picking = useStore((s) => s.ledPicking)
   const setPicking = (v: boolean) => set({ ledPicking: v })
+  const ui = useLedUI()
   const [printing, setPrinting] = useState(false)
   const wall = walls.find((w) => w.id === sel) ?? walls[0]
-
-  const update = (label: string, fn: (w: LedWall) => void) => apply(label, (d) => {
-    const w = d.ledWalls?.find((x) => x.id === wall!.id)
-    if (!w) return
-    fn(w)
-    // Keep the wiring-diagram device's ports in step with the chain counts.
-    if (w.equipmentId && d.equipment.some((e) => e.id === w.equipmentId)) syncLedWallDevice(d, w.id)
-  })
+  const rep = ledReport(project)
+  const errors = rep.issues.filter((i) => i.level === 'error').length, warnings = rep.issues.filter((i) => i.level === 'warning').length
+  const worst = (f: (i: { wallId?: string; processorId?: string }) => boolean) => { const l = rep.issues.filter(f).map((i) => i.level); return l.includes('error') ? 'error' : l.includes('warning') ? 'warning' : null }
+  const focus = ui.focus
+  const inspector = focus.kind === 'processor' ? <ProcessorInspector id={focus.id} peek={!showSettings} />
+    : focus.kind === 'server' ? <ServerInspector id={focus.id} peek={!showSettings} />
+    : focus.kind === 'settings' ? <SettingsInspector peek={!showSettings} />
+    : wall ? <WallInspector wall={wall} peek={!showSettings} /> : null
+  const tab = ui.tab
 
   return (
-    <div className={`led-view ${showList ? '' : 'no-list'} ${showSettings && wall ? '' : 'no-settings'}`}>
+    <div className={`led-view ${showList ? '' : 'no-list'} ${showSettings && inspector ? '' : 'no-settings'}`}>
       <Slide open={showList || peek === 'left'} side="left"><aside className={`led-list ${showList ? '' : 'peek'}`}>
         <div className="led-list-head">
           <h3>LED Walls</h3>
-          <button className="primary mini" onClick={() => setPicking(true)}>＋ New Wall</button>
+          <button className="primary mini" onClick={() => setPicking(true)}>＋ Wall</button>
         </div>
         {walls.length === 0 && <p className="muted small" style={{ padding: '0 12px' }}>No LED walls yet.</p>}
         {walls.map((w) => {
-          const st = wallStats(w)
+          const wr = rep.walls.get(w.id)
+          const lvl = worst((i) => i.wallId === w.id)
           return (
-            <button key={w.id} className={`led-list-item ${w.id === wall?.id ? 'on' : ''}`} onClick={() => set({ selectedLedWall: w.id })}>
-              <b>{w.name}</b>
-              <span className="muted small">{w.panel.manufacturer} {w.panel.model}</span>
-              <span className="muted small">{w.cols}×{w.rows} · {st.pxW}×{st.pxH} px · {st.dataPorts} ports · {st.circuits} circuits</span>
+            <button key={w.id} className={`led-list-item ${w.id === wall?.id && focus.kind === 'wall' ? 'on' : ''}`} onClick={() => { set({ selectedLedWall: w.id }); ui.set({ focus: { kind: 'wall' }, tab: tab === 'resources' || tab === 'procmap' ? 'map' : tab }) }}>
+              <b><span className="led-dot" style={{ background: w.color ?? '#4F8CFF' }} />{w.name}{lvl && <SeverityIcon s={lvl} />}</b>
+              <span className="muted small">{w.cols}×{w.rows} {w.panel.model}{w.attach ? ` · ${w.attach.edge === 'top' ? 'header' : 'wing'}` : ''}</span>
+              <span className="muted small">{wr?.resW}×{wr?.resH} px · {wr?.dataRuns.length} runs · {wr?.powerRuns.length} circuits</span>
             </button>
           )
         })}
+        <div className="led-list-head">
+          <h3>Processors</h3>
+          <button className="mini" onClick={() => { let id = ''; ledApply('New Processor', (d) => { id = newLedProcessor(d, d.ledProcessors?.length ? d.ledProcessors[d.ledProcessors.length - 1].model : 'bromptonSX40').id; for (const w of d.ledWalls ?? []) if (!w.processorId && d.ledProcessors!.length === 1) w.processorId = id }); ui.set({ focus: { kind: 'processor', id } }) }}>＋ Processor</button>
+        </div>
+        {procs.map((pr) => {
+          const r = rep.processors.get(pr.id)
+          const lvl = worst((i) => i.processorId === pr.id)
+          return (
+            <button key={pr.id} className={`led-list-item ${focus.kind === 'processor' && focus.id === pr.id ? 'on' : ''}`} onClick={() => ui.set({ focus: { kind: 'processor', id: pr.id }, mapProc: pr.id })}>
+              <b><span className="led-dot" style={{ background: procColor(project, pr.id) }} />{pr.name}{lvl && <SeverityIcon s={lvl} />}</b>
+              <span className="muted small">{processorSpec(pr.model, pr.customPorts).vendor} {processorSpec(pr.model, pr.customPorts).name}</span>
+              <span className="muted small">{r?.portsNeeded ?? 0}/{r?.portsAvailable ?? 0} ports · {Math.round((100 * (r?.pixelsUsed ?? 0)) / (r?.spec.maxPixels ?? 1))}% pixels</span>
+            </button>
+          )
+        })}
+        {!procs.length && <p className="muted small" style={{ padding: '0 12px' }}>Optional – Brompton, NovaStar… for port names, loads and canvas checks.</p>}
+        <div className="led-list-head">
+          <h3>Media Servers</h3>
+          <button className="mini" onClick={() => { let id = ''; ledApply('New Media Server', (d) => { id = newLedServer(d).id; for (const p of d.ledProcessors ?? []) if (!p.serverId) { p.serverId = id; p.serverOutput = d.ledProcessors!.indexOf(p) % 4 } }); ui.set({ focus: { kind: 'server', id } }) }}>＋ Server</button>
+        </div>
+        {servers.map((s) => (
+          <button key={s.id} className={`led-list-item ${focus.kind === 'server' && focus.id === s.id ? 'on' : ''}`} onClick={() => ui.set({ focus: { kind: 'server', id: s.id } })}>
+            <b>{s.name}</b>
+            <span className="muted small">{s.outputs.length} outputs · {s.mosaicCols}×{s.mosaicRows} mosaic</span>
+          </button>
+        ))}
+        <div className="led-list-foot">
+          <button className={`mini ${focus.kind === 'settings' ? 'on' : ''}`} onClick={() => ui.set({ focus: { kind: 'settings' } })}>⚙︎ Plan settings</button>
+        </div>
       </aside></Slide>
 
-      {!wall ? (
-        <div className="led-canvas">
-          <Empty title="Map an LED wall">
-            <p>Pick a panel from popular makers (ROE, Absen, INFiLED, Unilumin…) or build your own, set the grid, and RackFlow lays out the data and power runs from the home-run corner.</p>
-            <button className="primary" onClick={() => setPicking(true)}>＋ New LED Wall…</button>
-          </Empty>
+      <div className="led-main">
+        <div className="led-tabs">
+          <Segmented<LedTab> value={tab} onChange={(v) => ui.set({ tab: v })} options={[
+            { value: 'map', label: 'Wall Map' }, { value: 'procmap', label: 'Processor Map' }, { value: 'comp', label: 'Comp & Mask' }, { value: 'resources', label: 'Resources' },
+          ]} />
         </div>
-      ) : (<>
-        <Canvas wall={wall} view={view} setView={setView} onToggle={(k) => update('Toggle Panel', (w) => {
-          w.removed = w.removed.includes(k) ? w.removed.filter((x) => x !== k) : [...w.removed, k]
-        })} onPrint={() => setPrinting(true)} />
-        <Slide open={showSettings || peek === 'right'} side="right"><Settings wall={wall} view={view} update={update} peek={!showSettings} /></Slide>
-      </>)}
+        {tab === 'map' && (!wall ? (
+          <div className="led-canvas">
+            <Empty title="Map an LED wall">
+              <p>Pick a panel from popular makers (ROE, Absen, INFiLED, Unilumin…) or build your own, set the grid, and RackFlow lays out the data and power runs. Add processors to name ports (1A-3), split walls across processors and check loads.</p>
+              <button className="primary" onClick={() => setPicking(true)}>＋ New LED Wall…</button>
+            </Empty>
+          </div>
+        ) : <LedMap wall={wall} onPrint={() => setPrinting(true)} />)}
+        {tab === 'procmap' && <ProcessorMap />}
+        {tab === 'comp' && <CompMask />}
+        {tab === 'resources' && <Resources />}
+        <div className="led-status">
+          <button className="link" onClick={() => ui.set({ tab: 'resources' })}>
+            {errors || warnings ? <>{errors > 0 && <><SeverityIcon s="error" /> {errors} error{errors === 1 ? '' : 's'}</>} {warnings > 0 && <><SeverityIcon s="warning" /> {warnings} warning{warnings === 1 ? '' : 's'}</>}</> : '✓ No problems'}
+          </button>
+          <span className="spacer" />
+          <span className="muted small">{rep.totals.panels} panels · {(rep.totals.pixels / 1e6).toFixed(2)} M px · {rep.totals.dataRuns} data runs · {rep.totals.circuits} circuits · {(rep.totals.wMax / 1000).toFixed(1)} kW · {fmtWt(rep.totals.kg, 0)}</span>
+        </div>
+      </div>
+      {inspector && <Slide open={showSettings || peek === 'right'} side="right">{inspector}</Slide>}
 
       {picking && <PanelPicker onClose={() => setPicking(false)} onPick={(p, c, r) => { setPicking(false); createLedWall(p, c, r) }} />}
       {printing && <LedPrintDialog onClose={() => setPrinting(false)} wallId={wall?.id} />}
     </div>
-  )
-}
-
-function Canvas({ wall, view, setView, onToggle, onPrint }: { wall: LedWall; view: View; setView: (v: View) => void; onToggle: (k: string) => void; onPrint: () => void }) {
-  const [editShape, setEditShape] = useState(false)
-  // Processor output / distro outlet feeding each chain, from the wiring diagram.
-  const project = useStore((s) => s.project)
-  const sources = useMemo(() => wallSources(project, wall, view), [project, wall, view])
-  const svg = useMemo(() => ledMapSVG(wall, view, { showRemoved: true, interactive: editShape, sources }), [wall, view, editShape, sources])
-  const cs = useMemo(() => chains(wall, view), [wall, view])
-  return (
-    <section className="led-canvas">
-      <div className="led-bar">
-        <Segmented<View> value={view} onChange={setView} options={[
-          { value: 'data', label: 'Data Flow', title: 'Processor outputs → panels' },
-          { value: 'power', label: 'Power Flow', title: 'Circuits → panels' },
-        ]} />
-        <Toggle label="Edit shape (click panels)" checked={editShape} onChange={setEditShape} />
-        <span className="spacer" />
-        <button onClick={onPrint}>Print / Export…</button>
-      </div>
-      <div className={`led-svg ${editShape ? 'editing' : ''}`}
-        onClick={(e) => {
-          if (!editShape) return
-          const k = (e.target as Element).closest('[data-cell]')?.getAttribute('data-cell')
-          if (k) onToggle(k)
-        }}
-        dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="led-legend">
-        {cs.map((c) => (
-          <span key={c.index} className="led-chip" style={{ ['--c' as string]: chainColor(view, c.index) }}>
-            {view === 'data' ? 'Port' : 'Circuit'} {c.index}: {c.cells.length} panel{c.cells.length === 1 ? '' : 's'}{sources.get(c.index) ? ` ◂ ${sources.get(c.index)}` : ''}
-          </span>
-        ))}
-        <span className="muted small">Dashed line + tag = home run (where the cable from the {view === 'data' ? 'processor' : 'distro'} lands).{sources.size < cs.length ? ` Wire the wall’s ${view === 'data' ? 'Data' : 'Power'} inputs on the Wiring Diagram to show what feeds each one.` : ''}</span>
-      </div>
-    </section>
-  )
-}
-
-function ChainFields({ s, onChange, limit, kind }: { s: ChainSettings; onChange: (p: Partial<ChainSettings>) => void; limit: number; kind: string }) {
-  return (<>
-    <Field label="Home run"><Select<Corner> value={s.start} options={CORNERS} onChange={(start) => onChange({ start })} /></Field>
-    <Field label="Runs"><Segmented value={s.direction} onChange={(direction) => onChange({ direction })} options={[{ value: 'vertical', label: 'Columns' }, { value: 'horizontal', label: 'Rows' }]} /></Field>
-    <Field label="Pattern"><Segmented value={s.pattern} onChange={(pattern) => onChange({ pattern })} options={[{ value: 'snake', label: 'Snake', title: 'Back and forth (serpentine)' }, { value: 'raster', label: 'Raster', title: 'Every line starts at the same side' }]} /></Field>
-    <Field label={`Max / ${kind}`} hint="Leave empty to calculate">
-      <NumberInput value={s.maxPanels || null} allowEmpty min={1} onCommit={(v) => onChange({ maxPanels: v ?? undefined })} unit={s.maxPanels ? 'panels' : `auto (${limit})`} width={60} />
-    </Field>
-  </>)
-}
-
-function Settings({ wall, view, update, peek }: { wall: LedWall; view: View; update: (label: string, fn: (w: LedWall) => void) => void; peek?: boolean }) {
-  const st = wallStats(wall)
-  const apply = useStore((s) => s.apply)
-  const set = useStore((s) => s.set)
-  const onDiagram = useStore((s) => !!wall.equipmentId && s.project.equipment.some((e) => e.id === wall.equipmentId))
-  const [panelEdit, setPanelEdit] = useState(false)
-  const preset = PROCESSOR_PRESETS.find((p) => p.px === wall.data.portCapacityPx)?.key ?? 'custom'
-  return (
-    <aside className={`led-settings form ${peek ? 'peek' : ''}`}>
-      <h4>Wall</h4>
-      <Field label="Name"><TextInput value={wall.name} onCommit={(v) => update('Rename LED Wall', (w) => { w.name = v || w.name })} /></Field>
-      <Field label="Panel">
-        <span className="led-panel-name">{wall.panel.manufacturer} {wall.panel.model} <button className="mini" onClick={() => setPanelEdit(true)}>Change…</button></span>
-      </Field>
-      <Field label="Columns"><NumberInput value={wall.cols} min={1} max={200} onCommit={(v) => update('Wall Size', (w) => { w.cols = v ?? w.cols; w.removed = w.removed.filter((k) => +k.split(',')[0] < w.cols) })} /></Field>
-      <Field label="Rows"><NumberInput value={wall.rows} min={1} max={200} onCommit={(v) => update('Wall Size', (w) => { w.rows = v ?? w.rows; w.removed = w.removed.filter((k) => +k.split(',')[1] < w.rows) })} /></Field>
-      {wall.removed.length > 0 && <p className="muted small">{wall.removed.length} panel{wall.removed.length === 1 ? '' : 's'} removed · <a href="#" onClick={(e) => { e.preventDefault(); update('Restore Panels', (w) => { w.removed = [] }) }}>restore all</a></p>}
-
-      <h4>Totals</h4>
-      <dl className="kv led-stats">
-        <dt>Panels</dt><dd>{st.panels}</dd>
-        <dt>Resolution</dt><dd>{st.pxW} × {st.pxH} px</dd>
-        <dt>Aspect</dt><dd>{st.aspect}</dd>
-        <dt>Size</dt><dd>{fmtFtIn(st.widthM)} × {fmtFtIn(st.heightM)}</dd>
-        <dt>Weight</dt><dd>{fmtWt(st.weightKG, 0)}</dd>
-        <dt>Power</dt><dd>{(st.maxWatts / 1000).toFixed(1)} kW max · {st.maxAmps.toFixed(1)} A</dd>
-        <dt>Data ports</dt><dd>{st.dataPorts}</dd>
-        <dt>Circuits</dt><dd>{st.circuits}</dd>
-      </dl>
-      {!wall.panel.verified && <p className="muted small">⚠︎ Panel specs are nominal – check them against the manufacturer’s sheet (Change… → edit).</p>}
-
-      {view === 'data' ? (<>
-        <h4>Data</h4>
-        <Field label="Processor">
-          <Select value={preset} onChange={(k) => { const p = PROCESSOR_PRESETS.find((x) => x.key === k); if (p) update('Processor', (w) => { w.data.portCapacityPx = p.px }) }}
-            options={[...PROCESSOR_PRESETS.map((p) => ({ value: p.key, label: p.name })), ...(preset === 'custom' ? [{ value: 'custom', label: 'Custom capacity' }] : [])]} />
-        </Field>
-        <Field label="Port capacity"><NumberInput value={wall.data.portCapacityPx} step={1000} min={10000} unit="px" width={100} onCommit={(v) => update('Port Capacity', (w) => { w.data.portCapacityPx = v ?? w.data.portCapacityPx })} /></Field>
-        <Field label="Frame rate"><Select value={wall.data.frameRate} onChange={(v) => update('Frame Rate', (w) => { w.data.frameRate = v })} options={[24, 25, 30, 50, 60, 120].map((v) => ({ value: v, label: `${v} Hz` }))} /></Field>
-        <Field label="Bit depth"><Select value={wall.data.bitDepth} onChange={(v) => update('Bit Depth', (w) => { w.data.bitDepth = v })} options={[8, 10, 12].map((v) => ({ value: v, label: `${v}-bit` }))} /></Field>
-        <ChainFields s={wall.data} kind="port" limit={st.dataLimit} onChange={(p) => update('Data Routing', (w) => { Object.assign(w.data, p) })} />
-      </>) : (<>
-        <h4>Power</h4>
-        <Field label="Voltage"><Select value={wall.power.voltage} onChange={(v) => update('Voltage', (w) => { w.power.voltage = v })} options={[100, 110, 120, 208, 220, 230, 240].map((v) => ({ value: v, label: `${v} V` }))} /></Field>
-        <Field label="Circuit"><Select value={wall.power.circuitAmps} onChange={(v) => update('Circuit Size', (w) => { w.power.circuitAmps = v })} options={[10, 13, 15, 16, 20, 30, 32].map((v) => ({ value: v, label: `${v} A` }))} /></Field>
-        <p className="muted small">Loads each circuit to 80 % with every panel at max draw ({wall.panel.maxWatts} W).</p>
-        <ChainFields s={wall.power} kind="circuit" limit={st.powerLimit} onChange={(p) => update('Power Routing', (w) => { Object.assign(w.power, p) })} />
-      </>)}
-
-      <h4>Wiring diagram</h4>
-      <p className="muted small">Adds the wall as a device with one Data input per port and one Power input per circuit – ports update as you change the wall.</p>
-      <div className="row-gap">
-        <button className="primary" onClick={() => {
-          let eid = ''
-          apply(onDiagram ? 'Update LED Wall Device' : 'Add LED Wall to Diagram', (d) => {
-            const at = viewCenterNow() ?? { x: 0, y: 0 }
-            const e = syncLedWallDevice(d, wall.id, at)
-            if (e) { eid = e.id; if (!onDiagram) placeInFreeSpace(d, e.id, nodeGeom) }
-          })
-          if (eid) set({ mode: 'diagram', selection: [eid as never], selectedCable: null })
-        }}>{onDiagram ? 'Show on Wiring Diagram' : 'Add to Wiring Diagram'}</button>
-      </div>
-
-      <h4>Notes</h4>
-      <TextInput multiline value={wall.notes ?? ''} placeholder="Rigging, processor, spares…" onCommit={(v) => update('Wall Notes', (w) => { w.notes = v || undefined })} />
-      <div className="row-gap" style={{ marginTop: 16 }}>
-        <button className="danger" onClick={() => {
-          if (!confirm(`Delete ${wall.name}?${onDiagram ? ' Its wiring-diagram device and cables are removed too.' : ''}`)) return
-          apply('Delete LED Wall', (d) => {
-            const w = d.ledWalls?.find((x) => x.id === wall.id)
-            d.ledWalls = d.ledWalls?.filter((x) => x.id !== wall.id)
-            if (w?.equipmentId) { d.equipment = d.equipment.filter((e) => e.id !== w.equipmentId); d.cables = d.cables.filter((c) => c.from.equipment !== w.equipmentId && c.to.equipment !== w.equipmentId) }
-          })
-        }}>Delete Wall</button>
-      </div>
-
-      {panelEdit && <PanelPicker current={wall.panel} onClose={() => setPanelEdit(false)} onPick={(p) => { setPanelEdit(false); update('Change Panel', (w) => { w.panel = structuredClone(p) }) }} />}
-    </aside>
   )
 }
 
@@ -336,14 +253,21 @@ export function LedPrintDialog({ onClose, wallId }: { onClose: () => void; wallI
   const opts = useMemo(() => ({ ...o, walls: only && wallId ? [wallId] : undefined }), [o, only, wallId])
   const render = useCallback((x: LedPrintOptions) => ledSheets(useStore.getState().project, x), [])
   const has = (v: View) => o.views.includes(v)
-  const toggle = (v: View, on: boolean) => set({ ...o, views: on ? [...o.views.filter((x) => x !== v), v].sort() : o.views.filter((x) => x !== v) })
+  const order: View[] = ['data', 'power', 'processors']
+  const toggle = (v: View, on: boolean) => set({ ...o, views: order.filter((x) => (x === v ? on : o.views.includes(x))) })
+  const hasX = (x: LedExtra) => !!o.extras?.includes(x)
+  const toggleX = (x: LedExtra, on: boolean) => set({ ...o, extras: LED_EXTRAS.map((e) => e.value).filter((e) => (e === x ? on : hasX(e))) })
   return (
-    <DrawingDialog title="Print / Export LED Wall Maps" name={`${project.info.name} LED`} options={opts} setOptions={(v) => set({ ...v, walls: undefined })} render={render} onClose={onClose}
+    <DrawingDialog title="Print / Export LED Drawings" name={`${project.info.name} LED`} options={opts} setOptions={(v) => set({ ...v, walls: undefined })} render={render} onClose={onClose}
       extra={<>
         <h4>Maps</h4>
         <Toggle label="Data flow" checked={has('data')} onChange={(v) => toggle('data', v)} />
         <Toggle label="Power flow" checked={has('power')} onChange={(v) => toggle('power', v)} />
+        {(project.ledProcessors?.length ?? 0) > 0 && <Toggle label="Processor sections" checked={has('processors')} onChange={(v) => toggle('processors', v)} />}
+        <Toggle label="Draw from the rear (as wired)" checked={!!o.rear} onChange={(v) => set({ ...o, rear: v })} />
         {wallId && (project.ledWalls?.length ?? 0) > 1 && <Toggle label="Only this wall" checked={only} onChange={setOnly} />}
+        <h4>Drawing set</h4>
+        {LED_EXTRAS.map((x) => <Toggle key={x.value} label={x.label} checked={hasX(x.value)} onChange={(v) => toggleX(x.value, v)} />)}
       </>} />
   )
 }

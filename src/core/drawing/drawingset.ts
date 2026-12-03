@@ -27,6 +27,7 @@ export function drawingSet(p: Project): DrawingSheet[] {
   for (const c of ch.racks ?? []) out.push({ id: `rack:${c.id}`, group: 'Racks', title: c.label, render: () => pages(rackElevationSheets(p, { ...defaultRackPrint(), face: 'both', racks: [c.id] })) })
   for (const c of ch.panels ?? []) out.push({ id: `panel:${c.id}`, group: 'Wall boxes & panels', title: c.label, render: () => pages(fabricationSheets(p, { ...defaultFabrication(), only: [c.id] })) })
   for (const b of p.patchBays) out.push({ id: `labels:${b.id}`, group: 'Patch labels', title: b.name, render: () => pages(layoutLabels([b], defaultPrintOptions()).map(pageToSVG)) })
-  for (const c of ch.led ?? []) out.push({ id: `led:${c.id}`, group: 'LED walls', title: c.label, render: () => { const o = defaultLedPrint(); return pages(ledSheets(p, { ...o, walls: [c.id] }), o.views.map((v) => (v === 'data' ? 'Data' : 'Power'))) } })
+  for (const c of ch.led ?? []) out.push({ id: `led:${c.id}`, group: 'LED walls', title: c.label, render: () => { const o = defaultLedPrint(); return pages(ledSheets(p, { ...o, walls: [c.id] }), o.views.map((v) => (v === 'data' ? 'Data' : v === 'power' ? 'Power' : 'Processors'))) } })
+  if (p.ledWalls?.length && (p.ledProcessors?.length || p.ledServers?.length)) out.push({ id: 'led:set', group: 'LED walls', title: 'LED system & schedules', render: () => pages(ledSheets(p, { ...defaultLedPrint(), views: [], extras: ['system', 'processors', 'cables', 'bom'] })) })
   return out
 }
