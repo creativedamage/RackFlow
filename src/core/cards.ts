@@ -356,3 +356,47 @@ export function setCard(p: Project, eqId: string, slot: number, cardKey: string 
   const ids = new Set(eq.product.ports.map((x) => x.id))
   p.cables = p.cables.filter((c) => !((c.from.equipment === eqId && !ids.has(c.from.port)) || (c.to.equipment === eqId && !ids.has(c.to.port))))
 }
+
+// ── Interactive Technologies CueServer ──
+// CueServer 2 (CS-900 Pro: 4 slots, CS-920 Mini: 2 slots) takes CS-MOD DMX port modules; CueServer 3
+// (CS-3440 Flex / CS-3480 Flex+: 4 slots, CS-3900 Pro: 8 slots) takes SM smart modules. From Interactive
+// Technologies' spec sheets (D0461, D0531, D0534, D0536, D0537). Every DMX port is set as an input or an
+// output in CueServer Studio. Slots ship empty with blank covers.
+export const CUESERVER2 = 'cueserver2', CUESERVER3 = 'cueserver3'
+const DMX_NOTE = 'Bi-directional: set the port as DMX In or DMX Out in CueServer Studio.'
+const dmxPort = (connector: ConnectorType, gender: 'male' | 'female', signals: SignalType[] = ['dmx512']): CP[] =>
+  [{ id: 'dmx', label: 'DMX', connector, signals, direction: 'bidirectional', gender }]
+const CS2 = (k: string, name: string, model: string, summary: string, ports: CP[]): OptionCard => ({ key: `cs2.${k}`, family: CUESERVER2, name, model, summary, ports, note: DMX_NOTE })
+const CS3 = (k: string, name: string, model: string, summary: string, ports: CP[], note?: string): OptionCard => ({ key: `cs3.${k}`, family: CUESERVER3, name, model, summary, ports, ...(note ? { note } : {}) })
+const SM_DMX = ['dmx512', 'rs485'] as SignalType[]
+const SM_DMX_NOTE = 'Isolated and bi-directional: set as DMX In, DMX Out, Station Bus or RS-485 in CueServer Studio.'
+CARD_CATALOG.push(
+  CS2('x5f', 'DMX · 5-pin XLR female', 'CS-MOD-X5F', 'DMX port module, 5-pin XLR female', dmxPort('xlr5', 'female')),
+  CS2('x5m', 'DMX · 5-pin XLR male', 'CS-MOD-X5M', 'DMX port module, 5-pin XLR male', dmxPort('xlr5', 'male')),
+  CS2('x3f', 'DMX · 3-pin XLR female', 'CS-MOD-X3F', 'DMX port module, 3-pin XLR female', dmxPort('xlr3', 'female')),
+  CS2('x3m', 'DMX · 3-pin XLR male', 'CS-MOD-X3M', 'DMX port module, 3-pin XLR male', dmxPort('xlr3', 'male')),
+  CS2('rj45', 'DMX · etherCON RJ45', 'CS-MOD-RJ45', 'DMX port module, etherCON RJ45', dmxPort('etherCON', 'female')),
+  CS2('tb-st', 'DMX · screw terminal', 'CS-MOD-TB-ST', 'DMX port module, screw terminal block', dmxPort('euroblock', 'male')),
+  CS2('tb-idc', 'DMX · IDC terminal', 'CS-MOD-TB-IDC', 'DMX port module, IDC terminal block', dmxPort('euroblock', 'male')),
+  CS3('dmx-x5f', 'DMX · 5-pin XLR female', 'SM-DMX-X5F', 'Isolated DMX smart module, 5-pin XLR female (Neutrik)', dmxPort('xlr5', 'female', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-x5m', 'DMX · 5-pin XLR male', 'SM-DMX-X5M', 'Isolated DMX smart module, 5-pin XLR male (Neutrik)', dmxPort('xlr5', 'male', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-x3f', 'DMX · 3-pin XLR female', 'SM-DMX-X3F', 'Isolated DMX smart module, 3-pin XLR female', dmxPort('xlr3', 'female', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-x3m', 'DMX · 3-pin XLR male', 'SM-DMX-X3M', 'Isolated DMX smart module, 3-pin XLR male', dmxPort('xlr3', 'male', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-rj45', 'DMX · etherCON RJ45', 'SM-DMX-RJ45', 'Isolated DMX smart module, Neutrik etherCON RJ45', dmxPort('etherCON', 'female', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-tb', 'DMX · terminal block', 'SM-DMX-TB', 'Isolated DMX smart module, 0.200" pluggable terminal block', dmxPort('euroblock', 'male', SM_DMX), SM_DMX_NOTE),
+  CS3('dmx-idc', 'DMX · IDC plug', 'SM-DMX-IDC', 'Isolated DMX smart module, pluggable IDC connector', dmxPort('euroblock', 'male', SM_DMX), SM_DMX_NOTE),
+  CS3('io8', '8-channel I/O', 'SM-IO8', '8 I/O channels: contact closure or voltage inputs, or 500 mA short-to-ground outputs (12-pin spring terminal block)',
+    Array.from({ length: 8 }, (_, i) => ({ id: `io${i + 1}`, label: `I/O ${i + 1}`, connector: 'euroblock' as ConnectorType, signals: ['contactClosure', 'gpio'] as SignalType[], direction: 'bidirectional' as const, gender: 'male' as const })),
+    'Each channel is set as an input or an output in software. The block also has ground, +5 V and VIN.'),
+  CS3('relay4', 'Quad relay', 'SM-RELAY4', '4 Form-C signal relays, 1 A @ 30 VDC (12-pin spring terminal block)',
+    Array.from({ length: 4 }, (_, i) => ({ id: `relay${i + 1}`, label: `Relay ${i + 1}`, connector: 'euroblock' as ConnectorType, signals: ['contactClosure'] as SignalType[], direction: 'output' as const, gender: 'male' as const })),
+    'Signal-level dry contacts (COM / NO / NC) for screens, shades, indicators and the like, not mains loads.'),
+  CS3('rs232', 'RS-232 serial', 'SM-RS232', 'Isolated RS-232 serial port, screw terminal block', [{ id: 'rs232', label: 'RS-232', connector: 'euroblock', signals: ['rs232'], direction: 'bidirectional', gender: 'male' }]),
+  CS3('rs485', 'RS-485 serial', 'SM-RS485', 'Isolated RS-485 serial port, terminal block', [{ id: 'rs485', label: 'RS-485', connector: 'euroblock', signals: ['rs485'], direction: 'bidirectional', gender: 'male' }]),
+  CS3('midi', 'MIDI', 'SM-MIDI', 'Opto-isolated MIDI in and out on a pigtail with two 5-pin DIN female jacks', [
+    { id: 'midiin', label: 'MIDI In', connector: 'din5', signals: ['midi'], direction: 'input', gender: 'female' },
+    { id: 'midiout', label: 'MIDI Out', connector: 'din5', signals: ['midi'], direction: 'output', gender: 'female' },
+  ], 'MIDI notes, program changes, SysEx and MIDI Timecode. Comes with an 18" DIN pigtail.'),
+  CS3('sbus5', 'Station Bus · 5-wire', 'SM-SBUS-5W', 'Powers and connects 5-wire CueStation button stations', [{ id: 'sbus', label: 'Station Bus (5-wire)', connector: 'euroblock', signals: ['rs485'], direction: 'bidirectional', gender: 'male' }]),
+  CS3('sbus2', 'Station Bus · 2-wire', 'SM-SBUS-2W', 'Powers up to 10 2-wire CueStation button stations up to 1,000 ft, any polarity or topology', [{ id: 'sbus', label: 'Station Bus (2-wire)', connector: 'euroblock', signals: ['gpio'], direction: 'bidirectional', gender: 'male' }]),
+)

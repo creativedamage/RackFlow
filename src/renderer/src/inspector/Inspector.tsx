@@ -298,7 +298,7 @@ function OptionCards({ eq }: { eq: EquipmentInstance }) {
   const groups = slotGroups(eq)
   const digico = eq.product.manufacturer === 'DiGiCo'
   return (<>
-    <h4>{digico ? 'Cards & options' : groups[0]?.family === 'opengear' ? 'openGear cards' : groups[0]?.family === 'ultrix' ? 'Ultrix cards' : 'Option cards'}</h4>
+    <h4>{digico ? 'Cards & options' : groups[0]?.family === 'opengear' ? 'openGear cards' : groups[0]?.family === 'ultrix' ? 'Ultrix cards' : groups[0]?.family?.startsWith('cueserver') ? 'CueServer modules' : 'Option cards'}</h4>
     {groups.flatMap((g) => Array.from({ length: g.count }, (_, i) => g.first + i).map((n) => {
       const cur = eq.cards?.[String(n)] ?? ''
       const card = cardByKey(cur)

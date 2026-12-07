@@ -330,6 +330,7 @@ const ROWS: Row[] = [
   ['Doug Fleenor Design', 'l', 'DFD'],
   ['Swisson', 'ln', ''],
   ['Visual Productions', 'lc', 'CueCore, QuickDMX'],
+  ['Interactive Technologies', 'lc', 'CueServer, CueStation, CueServer Studio'],
   ['Pharos Architectural Controls', 'lc', 'Pharos'],
   ['Rosco', 'l', ''],
   ['Altman Lighting', 'l', 'Altman'],

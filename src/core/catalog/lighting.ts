@@ -1,5 +1,6 @@
 import type { ProductDefinition } from '../model'
 import { fixture, P } from './dsl'
+import { CUESERVER2, CUESERVER3 } from '../cards'
 
 // Lighting: consoles, fixtures, dimming, data distribution.
 
@@ -16,7 +17,35 @@ const WASH = 'dmxIn, dmxThru, ethercon, true1In, true1Out'
 const ETC = 'ETC', MA = 'MA Lighting', ROBE = 'Robe Lighting', MAR = 'Martin Professional', CP = 'Claypaky', CH = 'Chauvet Professional'
 const EL = 'Elation Professional', GLP = 'GLP', AY = 'Ayrton', HE = 'High End Systems', VL = 'Vari-Lite', AVO = 'Avolites', CS = 'ChamSys'
 
+// Interactive Technologies CueServer show controllers. Slotted models take port / smart modules (cards.ts):
+// fit them on the device to add their DMX, I/O, relay, serial and MIDI ports.
+const IT = 'Interactive Technologies'
+const cue = (model: string, summary: string, io: string, spec: S, slots?: { family: string; count: number }) => {
+  const d = P(IT, model, 'controlProcessor', summary, io, { tags: 'cueserver, show control, dmx', ...spec })
+  return slots ? { ...d, slots: { family: slots.family, count: slots.count, name: slots.family === CUESERVER3 ? 'Module slot' : 'DMX module slot' } } : d
+}
+
 export const LIGHTING: ProductDefinition[] = [
+  // ── Interactive Technologies CueServer ──
+  // CueServer 3
+  cue('CueServer 3 Pro (CS-3900)', 'Show controller, 1U: 8 smart module slots, dual Gigabit, audio in/out, touchscreen, 8 RGB buttons, 1,024 channels (up to 32 universes)',
+    '2 ethLan:LAN, usbc, in35:Audio In, out35:Audio Out, dc1224', { ru: 1, w: 7, max: 30, d: 153, kg: 1.17 }, { family: CUESERVER3, count: 8 }),
+  cue('CueServer 3 Flex+ (CS-3480)', 'Show controller, DIN/panel/desk: 4 smart module slots + 4 terminal ports (DMX, Station Bus or RS-485), dual Gigabit (PoE+ on LAN A), audio, touchscreen',
+    'ethLan:LAN A, ethLan:LAN B, 4 dmxTB:DMX / RS-485, usbc, in35:Audio In, out35:Audio Out, dc1224tb', { mount: 'wall', w: 8, max: 30, d: 116, kg: 0.54 }, { family: CUESERVER3, count: 4 }),
+  cue('CueServer 3 Flex (CS-3440)', 'Show controller, DIN/panel/desk: 4 smart module slots, dual Gigabit (PoE on LAN A), audio in/out, touchscreen',
+    'ethLan:LAN A, ethLan:LAN B, usbc, in35:Audio In, out35:Audio Out, dc1224tb', { mount: 'wall', w: 7, max: 25, d: 116, kg: 0.5 }, { family: CUESERVER3, count: 4 }),
+  cue('CueServer 3 Core DX (CS-3150)', 'Compact show controller: 2 isolated RJ45 DMX ports, 2 contact inputs, 2 digital outputs, RS-232, audio in/out, Gigabit',
+    'ethLan:LAN, 2 dmxRJ:DMX, 2 ccIn, 2 digOut, rs232e, in35:Audio In, out35:Audio Out, usbc, dc1224', { mount: 'shelf', w: 5, d: 87, kg: 0.25 }),
+  cue('CueServer 3 Core D (CS-3120)', 'Compact show controller: 2 isolated RJ45 DMX ports, Gigabit', 'ethLan:LAN, 2 dmxRJ:DMX, usbc, dc1224', { mount: 'shelf', w: 4, d: 87, kg: 0.25 }),
+  cue('CueServer 3 Core (CS-3110)', 'Compact show controller, network DMX only (sACN / Art-Net), Gigabit', 'ethLan:LAN, usbc, dc1224', { mount: 'shelf', w: 4, d: 87, kg: 0.23 }),
+  // CueServer 2
+  cue('CueServer 2 Pro (CS-900)', 'Show controller, 1U: 4 DMX module slots, dual LAN, 8 contact inputs, 8 digital outputs, RS-232, RS-485, audio, 8 RGB buttons, LCD',
+    'ethLan:LAN 1, ethLan:LAN 2, 8 ccIn, 8 digOut, rs232e, rs485, in35:Audio In, out35:Audio Out, usbA, usbB:USB (Micro-B), dc1224', { ru: 1, w: 9, max: 12, d: 153, kg: 1.43 }, { family: CUESERVER2, count: 4 }),
+  cue('CueServer 2 Mini (CS-920)', 'Compact show controller: 2 DMX module slots, 2 contact inputs, 2 digital outputs, RS-232, audio out',
+    'ethLan:LAN, 2 ccIn, 2 digOut, rs232e, out35:Audio Out, usbA, usbB:USB (Micro-B), dc1224', { mount: 'shelf', w: 7, d: 87, kg: 0.32 }, { family: CUESERVER2, count: 2 }),
+  cue('CueServer 2 DIN (CS-950)', 'DIN-rail show controller (discontinued): 4 DMX ports, contact inputs, audio in/out',
+    'ethLan:LAN, 4 dmxTB:DMX, 8 ccIn, in35:Audio In, out35:Audio Out, usbA, dc1224', { mount: 'wall', w: 9, kg: 0.6 }),
+
   // ── Consoles ──
   console_(ETC, 'Eos Apex 20', 'Eos family flagship console, 20 faders', '4 dmxOut, 3 ethercon, 2 dpOut, 4 usbA, gpio, iec', 400, { kg: 36, tags: 'eos' }),
   console_(ETC, 'Eos Apex 10', 'Eos family console, 10 faders', '4 dmxOut, 3 ethercon, 2 dpOut, 4 usbA, gpio, iec', 350, { kg: 30, tags: 'eos' }),

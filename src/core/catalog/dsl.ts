@@ -83,6 +83,7 @@ export const PORTS: Record<string, PortDef> = {
   rcaOut: ['RCA Out', 'rca', 'female', 'output', LINE, 'Audio Out'],
   mic35In: ['3.5mm Mic In', 'trs3_5', 'female', 'input', MICLINE, 'Audio In'],
   out35: ['3.5mm Out', 'trs3_5', 'female', 'output', LINE, 'Audio Out'],
+  in35: ['3.5mm In', 'trs3_5', 'female', 'input', LINE, 'Audio In'],
   hpOut: ['Headphones', 'trs6_35', 'female', 'output', LINE, 'Monitor'],
   euroIn: ['Mic/Line In', 'euroblock', 'male', 'input', MICLINE, 'Audio In'],
   euroLineIn: ['Line In', 'euroblock', 'male', 'input', LINE, 'Audio In'],
@@ -111,6 +112,11 @@ export const PORTS: Record<string, PortDef> = {
   dmxThru: ['DMX Thru', 'xlr5', 'female', 'output', V('dmx512'), 'DMX'],
   dmxOut: ['DMX Out', 'xlr5', 'female', 'output', V('dmx512'), 'DMX'],
   ltcIn: ['LTC In', 'xlr3', 'female', 'input', V('ltc'), 'Timecode'],
+  /** Bi-directional DMX (set as an input or an output in software), e.g. CueServer's built-in ports. */
+  dmxRJ: ['DMX', 'rj45', 'female', 'bidirectional', V('dmx512'), 'DMX'],
+  dmxTB: ['DMX', 'euroblock', 'male', 'bidirectional', V('dmx512 rs485'), 'DMX'],
+  ccIn: ['Contact In', 'euroblock', 'male', 'input', V('contactClosure gpio'), 'Control'],
+  digOut: ['Digital Out', 'euroblock', 'male', 'output', V('gpio'), 'Control'],
   midiIn: ['MIDI In', 'din5', 'female', 'input', V('midi'), 'MIDI'],
   midiOut: ['MIDI Out', 'din5', 'female', 'output', V('midi'), 'MIDI'],
   midiThru: ['MIDI Thru', 'din5', 'female', 'output', V('midi'), 'MIDI'],
@@ -130,13 +136,17 @@ export const PORTS: Record<string, PortDef> = {
   powercon: ['Power In', 'powerCON', 'male', 'input', AC, 'Power'],
   dc12: ['DC 12V In', 'dcBarrel', 'female', 'input', V('dc12V'), 'Power'],
   dc24: ['DC 24V In', 'dcBarrel', 'female', 'input', V('dc24V'), 'Power'],
+  /** 12–24 V DC on a barrel jack (either supply). */
+  dc1224: ['DC 12–24V In', 'dcBarrel', 'female', 'input', V('dc12V dc24V'), 'Power'],
+  /** 12–24 V DC on a pluggable terminal block. */
+  dc1224tb: ['DC 12–24V In', 'euroblock', 'male', 'input', V('dc12V dc24V'), 'Power'],
   dc48: ['DC 48V In', 'dcBarrel', 'female', 'input', V('dc48V'), 'Power'],
   nema: ['Line In', 'nema5_15', 'male', 'input', V('ac120V'), 'Power'],
   nemaOut: ['Outlet', 'nema5_15', 'female', 'output', V('ac120V'), 'Outlets'],
   c13Out: ['Outlet', 'iecC13C14', 'female', 'output', AC, 'Outlets'],
 }
 
-const POWER_TOKENS = new Set(['iec', 'iec2', 'c20', 'true1In', 'powercon', 'dc12', 'dc24', 'dc48', 'nema', 'poe', 'nopower'])
+const POWER_TOKENS = new Set(['iec', 'iec2', 'c20', 'true1In', 'powercon', 'dc12', 'dc24', 'dc1224', 'dc1224tb', 'dc48', 'nema', 'poe', 'nopower'])
 
 /** Categories that need no mains inlet unless one is given. */
 const PASSIVE: EquipmentCategory[] = ['loudspeaker', 'microphone', 'patchBay', 'rackAccessory']
@@ -209,7 +219,8 @@ export function P(maker: string, model: string, category: EquipmentCategory, sum
   if (!parsed.hasPower && !PASSIVE.includes(category)) ports.push(mk(PORTS.iec, 'iec.1', 'Power In'))
   const ru = spec.ru === undefined ? null : spec.ru
   const w = passive ? 0 : spec.w ?? (parsed.poe ? 12 : DEFAULT_W[category] ?? 30)
-  const dcOnly = ports.some((p) => p.group === 'Power' && p.connector === 'dcBarrel') && !ports.some((p) => p.group === 'Power' && p.connector !== 'dcBarrel')
+  const isDC = (p: PortTemplate) => p.group === 'Power' && p.direction === 'input' && p.signals.every((x) => x.startsWith('dc'))
+  const dcOnly = ports.some(isDC) && !ports.some((p) => p.group === 'Power' && p.direction === 'input' && !isDC(p))
   return {
     key: `cat.${slug(maker)}.${slug(model)}`,
     manufacturer: maker,
@@ -227,7 +238,7 @@ export function P(maker: string, model: string, category: EquipmentCategory, sum
       mounting: ru ? 'rack' : spec.mount ?? 'shelf',
     },
     power: {
-      acceptedVoltages: passive || parsed.poe ? [] : dcOnly ? ports.filter((p) => p.connector === 'dcBarrel').flatMap((p) => p.signals) : ['ac120V', 'ac230V'],
+      acceptedVoltages: passive || parsed.poe ? [] : dcOnly ? ports.filter(isDC).flatMap((p) => p.signals) : ['ac120V', 'ac230V'],
       typicalWatts: w,
       maxWatts: spec.max ?? Math.round(w * 1.3),
       publishedBTU: spec.btu ?? null,
