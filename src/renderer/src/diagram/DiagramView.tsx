@@ -1,5 +1,6 @@
 import { editPlacedDevice } from '../product/openEditor'
 import { deviceMenu } from '../product/productActions'
+import { tidyDiagram } from './tidy'
 import { showContextMenu, type MenuItem } from '../components/ContextMenu'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -193,7 +194,7 @@ export function DiagramView() {
     return m
   }, [issues])
 
-  const wireMode = project.diagram?.wires ?? 'all'
+  const wireMode = project.diagram?.wires ?? 'smart'
   // On a page, newly added devices join that page.
   // Only devices the user just added count – not a whole file being opened, or devices
   // coming back with undo / redo (those used to be pulled into whatever page or view was open).
@@ -785,7 +786,9 @@ export function DiagramView() {
           const cur = useStore.getState().selection
           const ids = cur.includes(n.id as EquipmentId) ? cur : [n.id as EquipmentId]
           if (ids !== cur) select(ids)
-          showContextMenu(ev, [...deviceMenu(n.id), ...(view ? viewMenuItems(ids, view.id) : [...pageMenuItems(ids), ...addToViewItems(ids)])])
+          showContextMenu(ev, [
+            ...(ids.length > 1 ? [{ label: 'Tidy Selection', hint: 'arrange these by signal flow', onClick: () => { tidyDiagram({ selectionOnly: true }) } }, 'sep' as const] : []),
+            ...deviceMenu(n.id), ...(view ? viewMenuItems(ids, view.id) : [...pageMenuItems(ids), ...addToViewItems(ids)])])
         }}
         edgesReconnectable={false}
         reconnectRadius={14}
@@ -800,6 +803,8 @@ export function DiagramView() {
         isValidConnection={isValidConnection}
         onPaneClick={() => { select([], null); useWiring.getState().clearPicks() }}
         onPaneContextMenu={(ev) => showContextMenu(ev as React.MouseEvent, [
+          { label: 'Tidy Up', hint: 'arrange by signal flow', onClick: () => { tidyDiagram() } },
+          'sep',
           { label: 'Add Group', hint: 'then drag out its box', onClick: () => setDrawingGroup(true) },
         ])}
         connectionMode={ConnectionMode.Loose}
@@ -963,7 +968,7 @@ function DiagramTools() {
       <span className="db-title" title="The page or view shown – pick another in the sidebar">{pageName}</span>
       <span className="db-sep" />
       <span className="db-label">Wires</span>
-      <Segmented<WireMode> value={settings?.wires ?? 'all'} onChange={(v) => set('Wire Style', { wires: v })} options={[
+      <Segmented<WireMode> value={settings?.wires ?? 'smart'} onChange={(v) => set('Wire Style', { wires: v })} options={[
         { value: 'all', label: 'All wires', title: 'Draw every wire in full' },
         { value: 'smart', label: 'Smart', title: 'Long or tangled wires become labelled stubs at each end (like a CAD drawing). Select one to see it in full.' },
         { value: 'stubs', label: 'Stubs', title: 'Every wire is a labelled stub at each end' },

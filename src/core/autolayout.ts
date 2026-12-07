@@ -28,6 +28,8 @@ export interface LayoutOptions {
   /** Top-left of the layout (default: top-left of the current drawing). */
   origin?: CanvasPoint
   grid?: number
+  /** Group blocks keep their members' current arrangement (instead of stacking them). */
+  fixedGroups?: boolean
 }
 
 interface Unit {
@@ -51,7 +53,7 @@ export const WIRE_TRACK_SPACING = 12
 const TRACK = 12          // extra gap per wire turning in a column gap
 const ROW_GAP = 48        // vertical gap between blocks in a column
 const MEMBER_GAP = 28     // gap between devices inside a group block
-const GROUP_PAD = 22, GROUP_LABEL = 26 // matches the diagram's group frame
+export const GROUP_PAD = 22, GROUP_LABEL = 26 // matches the diagram's group frame
 
 const flowDomains = new Set(['video', 'audio', 'control', 'lighting', 'rf', 'usb'])
 
@@ -133,6 +135,19 @@ export function autoLayout(p: Project, geom: (eq: EquipmentInstance) => NodeGeom
 
   // 4. Unit sizes (group blocks stack members vertically by flow then current position).
   for (const u of units) {
+    if (opts.fixedGroups && u.id.startsWith('group:')) {
+      const x0 = Math.min(...u.members.map((m) => m.position.x)), y0 = Math.min(...u.members.map((m) => m.position.y))
+      let w = 0, h = 0
+      for (const m of u.members) {
+        const g = geo.get(m.id)!, ox = m.position.x - x0, oy = m.position.y - y0
+        u.offsets.set(m.id, { x: GROUP_PAD + ox, y: GROUP_PAD + GROUP_LABEL + oy })
+        w = Math.max(w, ox + g.width); h = Math.max(h, oy + g.height)
+      }
+      // Plus a margin so neighbouring boxes (and their labels) don't touch.
+      u.width = w + GROUP_PAD * 2 + 48
+      u.height = h + GROUP_PAD * 2 + GROUP_LABEL + 48
+      continue
+    }
     const ms = [...u.members].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)
     let y = u.members.length > 1 || u.id.startsWith('group:') ? GROUP_PAD + GROUP_LABEL : 0
     const padX = u.id.startsWith('group:') ? GROUP_PAD : 0
@@ -201,6 +216,41 @@ export function autoLayout(p: Project, geom: (eq: EquipmentInstance) => NodeGeom
         l.sort((a, b) => key.get(a)! - key.get(b)! || a.order - b.order)
         l.forEach((u, i) => { u.order = i })
       }
+    }
+
+    // 5b. Transpose: swap neighbours in a column while that takes wire crossings away.
+    // Only the wires of the two swapped blocks can change crossings, so each test is cheap.
+    type End = { self: string; port: string; other: Unit; oEq: string; oPort: string; side: -1 | 1 }
+    const endsOf = new Map<Unit, End[]>()
+    for (const [a, b, pa, pb] of flows) {
+      const ua = unitOf.get(a), ub = unitOf.get(b)
+      if (!ua || !ub || ua === ub || ua.utility || ub.utility || !cu.includes(ua) || !cu.includes(ub)) continue
+      ;(endsOf.get(ua) ?? endsOf.set(ua, []).get(ua)!).push({ self: a, port: pa, other: ub, oEq: b, oPort: pb, side: 1 })
+      ;(endsOf.get(ub) ?? endsOf.set(ub, []).get(ub)!).push({ self: b, port: pb, other: ua, oEq: a, oPort: pa, side: -1 })
+    }
+    const pairCross = (u: Unit, v: Unit) => {
+      let n = 0
+      for (const e of endsOf.get(u) ?? []) for (const f of endsOf.get(v) ?? []) {
+        if (e.side !== f.side || e.other === v || f.other === u) continue
+        const du = u.order + attach(u, e.self, e.port) - (v.order + attach(v, f.self, f.port))
+        const dv = e.other.order + attach(e.other, e.oEq, e.oPort) - (f.other.order + attach(f.other, f.oEq, f.oPort))
+        if (du * dv < 0) n++
+      }
+      return n
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      let improved = false
+      for (const l of layers) {
+        if (!l || l.length < 2) continue
+        for (let i = 0; i + 1 < l.length; i++) {
+          const u = l[i], v = l[i + 1]
+          const before = pairCross(u, v)
+          if (!before) continue
+          u.order = i + 1; v.order = i
+          if (pairCross(u, v) < before) { l[i] = v; l[i + 1] = u; improved = true } else { u.order = i; v.order = i + 1 }
+        }
+      }
+      if (!improved) break
     }
 
     // 6. Coordinates. Column gaps grow with the number of wires turning in them.

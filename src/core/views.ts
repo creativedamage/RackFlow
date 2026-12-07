@@ -4,7 +4,8 @@
 // audio ports). Devices stay on the main diagram with every port; a view only
 // references them and keeps its own layout.
 
-import { autoLayout, freeSpot, type NodeGeom } from './autolayout'
+import { freeSpot, type NodeGeom } from './autolayout'
+import { applyBoxes, tidyWithBoxes } from './tidy'
 import { newId, type CanvasPoint, type EquipmentInstance, type PortTemplate, type Project } from './model'
 import { SIGNALS, type SignalDomain } from './signals'
 
@@ -176,9 +177,10 @@ export function layoutView(p: Project, viewId: string, geom: (eq: EquipmentInsta
     return [e.id as string, r]
   }))
   const wide = (e: EquipmentInstance): NodeGeom => { const g = geom(e), r = reach.get(e.id); return r ? { ...g, width: g.width + r.left + r.right } : g }
-  const pos = autoLayout(vp, wide, { only, keepGroups: false })
-  for (const [id, at] of pos) v.positions[id] = { x: at.x + (reach.get(id)?.left ?? 0), y: at.y }
-  return pos.size
+  const { positions, boxes } = tidyWithBoxes(vp, wide, { only, scope: { page: null, view: v.id }, viewIds: new Set(viewsOf(p).map((x) => x.id)), shift: (id) => reach.get(id)?.left ?? 0 })
+  for (const [id, at] of positions) v.positions[id] = at
+  applyBoxes(p, boxes)
+  return positions.size
 }
 
 export function createView(p: Project, init: Partial<SignalView> & { name: string; domains: SignalDomain[] }): SignalView {

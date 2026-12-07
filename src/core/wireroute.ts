@@ -328,3 +328,68 @@ export function nudgeWires(paths: Map<string, Pt[]>, spacing = WIRE_NUDGE, margi
   }
   return P
 }
+
+// MARK: Wire-on-wire crossings
+
+interface Run { id: string; a: number; b0: number; b1: number }
+
+/**
+ * Pairs of wires whose paths cross each other (a horizontal run of one passing
+ * through a vertical run of the other). Runs that only touch at an end, or that
+ * leave the same device side together, don't count.
+ */
+export function wireCrossings(paths: Map<string, Pt[]>): [string, string][] {
+  const hs: Run[] = [], vs: Run[] = []
+  for (const [id, pts] of paths) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1]
+      if (p.y === q.y && p.x !== q.x) hs.push({ id, a: p.y, b0: Math.min(p.x, q.x), b1: Math.max(p.x, q.x) })
+      else if (p.x === q.x && p.y !== q.y) vs.push({ id, a: p.x, b0: Math.min(p.y, q.y), b1: Math.max(p.y, q.y) })
+    }
+  }
+  hs.sort((m, n) => m.a - n.a)
+  const out = new Set<string>()
+  const E = 1.5
+  for (const v of vs) {
+    // Horizontal runs at a height strictly inside the vertical run.
+    let lo = 0, hi = hs.length
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (hs[mid].a <= v.b0 + E) lo = mid + 1; else hi = mid }
+    for (let k = lo; k < hs.length && hs[k].a < v.b1 - E; k++) {
+      const h = hs[k]
+      if (h.id === v.id) continue
+      if (v.a > h.b0 + E && v.a < h.b1 - E) out.add(h.id < v.id ? `${h.id}\u0000${v.id}` : `${v.id}\u0000${h.id}`)
+    }
+  }
+  return [...out].map((k) => k.split('\u0000') as [string, string])
+}
+
+/**
+ * Which wires to draw as stubs so no two remaining wires cross: repeatedly
+ * takes out the wire in the most crossings (the longer one on a tie).
+ */
+export function untangle(paths: Map<string, Pt[]>): Set<string> {
+  const pairs = wireCrossings(paths)
+  const out = new Set<string>()
+  if (!pairs.length) return out
+  const len = (id: string) => { const p = paths.get(id) ?? []; let t = 0; for (let i = 1; i < p.length; i++) t += Math.abs(p[i].x - p[i - 1].x) + Math.abs(p[i].y - p[i - 1].y); return t }
+  const lengths = new Map<string, number>()
+  const count = new Map<string, number>()
+  for (const [a, b] of pairs) { count.set(a, (count.get(a) ?? 0) + 1); count.set(b, (count.get(b) ?? 0) + 1) }
+  let live = pairs
+  while (live.length) {
+    let best = '', bc = -1, bl = -1
+    for (const [id, c] of count) {
+      if (c <= 0) continue
+      const l = lengths.get(id) ?? (lengths.set(id, len(id)), lengths.get(id)!)
+      if (c > bc || (c === bc && l > bl)) { best = id; bc = c; bl = l }
+    }
+    if (!best) break
+    out.add(best)
+    live = live.filter(([a, b]) => {
+      if (a !== best && b !== best) return true
+      count.set(a, (count.get(a) ?? 1) - 1); count.set(b, (count.get(b) ?? 1) - 1)
+      return false
+    })
+  }
+  return out
+}

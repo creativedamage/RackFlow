@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { BaseEdge, EdgeLabelRenderer, Position, useStore as useFlowStore, type Edge, type EdgeProps, type ReactFlowState } from '@xyflow/react'
-import { crossings, detourBudget, labelPoint, nudgeWires, planChannels, roundedPath, route, WIRE_CLEAR, type ChannelWire, type EquipmentInstance, type Pt, type Rect, type WireMode } from '@core/index'
+import { crossings, detourBudget, labelPoint, nudgeWires, planChannels, roundedPath, route, untangle, WIRE_CLEAR, type ChannelWire, type EquipmentInstance, type Pt, type Rect, type WireMode } from '@core/index'
 import { nodeGeom } from './tidy'
 
 export type CableEdgeData = {
@@ -112,6 +112,22 @@ function planFor(s: ReactFlowState, rects: Rect[]): Plan {
     const len = pts.slice(1).reduce((t, p, i) => t + Math.abs(p.x - pts[i].x) + Math.abs(p.y - pts[i].y), 0)
     const endRects = rects.filter((r) => r.id === A.device || r.id === B.device)
     stub.set(e.id, len > SMART_LEN || crossings(pts, rects, endRects) > 0)
+  }
+  // Smart mode: no two wires cross. Wires that would cross others become labelled stubs,
+  // the one in the most crossings first (the longer on a tie), until the rest run clear.
+  // While a device is being dragged this waits until it's dropped, so dragging stays smooth.
+  if (!moving.size) {
+    for (let round = 0; round < 3; round++) {
+      const live = new Map<string, Pt[]>()
+      for (const e of edges) {
+        const en = ends.get(e.id)
+        if (!en || stub.get(e.id) || e.selected || (e.data?.mode ?? 'all') !== 'smart') continue
+        live.set(e.id, routeOf(e, en[0], en[1]))
+      }
+      const out = untangle(round === 0 ? live : nudgeWires(live, undefined, undefined, rects))
+      if (!out.size) break
+      for (const id of out) stub.set(id, true)
+    }
   }
   // Bundles: wires leaving one side of a device for the same far device.
   const byKey = new Map<string, { id: string; end: EndInfo; text: string }[]>()
